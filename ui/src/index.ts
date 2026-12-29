@@ -3,6 +3,7 @@ import { IconComputer } from '@halo-dev/components'
 import { markRaw } from 'vue'
 import { RouterView } from 'vue-router'
 import { createSoftwareCommentSubjectRefProvider } from '@/comment-subject'
+import './styles/controls.scss'
 
 export default definePlugin({
   components: {},

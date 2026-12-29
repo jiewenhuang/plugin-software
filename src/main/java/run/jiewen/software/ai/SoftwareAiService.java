@@ -21,6 +21,7 @@ import run.halo.aifoundation.exception.AiFoundationException;
 import run.halo.aifoundation.exception.DefaultModelNotConfiguredException;
 import run.halo.aifoundation.message.ModelMessage;
 import run.halo.aifoundation.part.PartType;
+import run.halo.app.core.extension.Plugin;
 import run.halo.app.extension.ReactiveExtensionClient;
 import run.halo.app.plugin.ReactiveSettingFetcher;
 import run.halo.app.plugin.extensionpoint.ExtensionGetter;
@@ -82,9 +83,21 @@ public class SoftwareAiService implements SoftwareAiAssistant {
 
     @Override
     public Mono<Boolean> available() {
-        return extensionGetter.getEnabledExtension(AiModelService.class)
+        return aiOptions()
+            .filter(options -> Boolean.TRUE.equals(options.getEnabled()))
+            .flatMap(options -> activeAiService())
             .hasElement()
             .onErrorReturn(false);
+    }
+
+    private Mono<AiModelService> activeAiService() {
+        // An optional dependency can still expose its extension after being disabled.
+        return client.fetch(Plugin.class, "ai-foundation")
+            .filter(plugin -> plugin.getSpec() != null
+                && Boolean.TRUE.equals(plugin.getSpec().getEnabled())
+                && plugin.getStatus() != null
+                && plugin.getStatus().getPhase() == Plugin.Phase.STARTED)
+            .flatMap(plugin -> extensionGetter.getEnabledExtension(AiModelService.class));
     }
 
     @Override
@@ -117,7 +130,7 @@ public class SoftwareAiService implements SoftwareAiAssistant {
     private Mono<SoftwareAppAiSuggestion> generateSuggestion(SoftwareApp app, String instruction,
         String categoryLabel, List<String> tagLabels, SoftwareAiOptions options,
         SoftwareAiTarget target) {
-        return extensionGetter.getEnabledExtension(AiModelService.class)
+        return activeAiService()
             .switchIfEmpty(Mono.error(
                 new ServerWebInputException("请先启用 AI Foundation 插件")))
             .flatMap(service -> service.languageModel(options.getLanguageModelName()))

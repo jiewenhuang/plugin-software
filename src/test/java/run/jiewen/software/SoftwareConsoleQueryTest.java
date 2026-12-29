@@ -9,6 +9,18 @@ import org.springframework.mock.web.server.MockServerWebExchange;
 class SoftwareConsoleQueryTest {
 
     @Test
+    void unfilteredAndFilteredListsExcludeResourcesPendingDeletion() {
+        var tags = new SoftwareConsoleQuery(MockServerWebExchange.from(
+            MockServerHttpRequest.get("/tags").build()));
+        var topics = new SoftwareConsoleQuery(MockServerWebExchange.from(
+            MockServerHttpRequest.get("/topics?keyword=video&published=false").build()));
+
+        assertThat(tags.toListOptions().toString()).contains("metadata.deletionTimestamp");
+        assertThat(topics.toListOptions("spec.title", true).toString())
+            .contains("metadata.deletionTimestamp", "spec.title", "spec.slug", "spec.published");
+    }
+
+    @Test
     void querySupportsCategoryPlatformAndPublishedFilters() {
         var exchange = MockServerWebExchange.from(MockServerHttpRequest
             .get("/apps?category=category-1&platform=macOS&published=true")

@@ -13,6 +13,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.web.server.ServerWebInputException;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
@@ -22,6 +23,7 @@ import run.halo.aifoundation.chat.GenerateTextResult;
 import run.halo.aifoundation.chat.LanguageModel;
 import run.halo.aifoundation.chat.StreamTextResult;
 import run.halo.aifoundation.part.GenerationContentPart;
+import run.halo.app.core.extension.Plugin;
 import run.halo.app.extension.ReactiveExtensionClient;
 import run.halo.app.plugin.ReactiveSettingFetcher;
 import run.halo.app.plugin.extensionpoint.ExtensionGetter;
@@ -48,6 +50,9 @@ class SoftwareAiServiceTest {
 
     @Test
     void reportsWhetherAiFoundationExtensionIsEnabled() {
+        when(settingFetcher.fetch(SoftwareAiOptions.GROUP, SoftwareAiOptions.class))
+            .thenReturn(Mono.empty());
+        arrangeActiveFoundation();
         var service = new SoftwareAiService(extensionGetter, client, settingFetcher,
             new SoftwareHtmlSanitizer());
         when(extensionGetter.getEnabledExtension(AiModelService.class))
@@ -62,7 +67,56 @@ class SoftwareAiServiceTest {
     }
 
     @Test
+    void hidesActionsAndRejectsSuggestionsWhenFoundationIsDisabled() {
+        var service = new SoftwareAiService(extensionGetter, client, settingFetcher,
+            new SoftwareHtmlSanitizer());
+        when(settingFetcher.fetch(SoftwareAiOptions.GROUP, SoftwareAiOptions.class))
+            .thenReturn(Mono.empty());
+        var plugin = foundation();
+        plugin.getSpec().setEnabled(false);
+        when(client.fetch(Plugin.class, "ai-foundation")).thenReturn(Mono.just(plugin));
+
+        StepVerifier.create(service.available()).expectNext(false).verifyComplete();
+        StepVerifier.create(service.suggestApp(app(), null))
+            .expectErrorSatisfies(error -> assertThat(error)
+                .isInstanceOf(ServerWebInputException.class)
+                .hasMessageContaining("请先启用 AI Foundation 插件"))
+            .verify();
+        verify(extensionGetter, never()).getEnabledExtension(AiModelService.class);
+    }
+
+    @Test
+    void hidesActionsWhenFoundationIsStoppedOrMissing() {
+        var service = new SoftwareAiService(extensionGetter, client, settingFetcher,
+            new SoftwareHtmlSanitizer());
+        when(settingFetcher.fetch(SoftwareAiOptions.GROUP, SoftwareAiOptions.class))
+            .thenReturn(Mono.empty());
+        var plugin = foundation();
+        plugin.getStatus().setPhase(Plugin.Phase.STOPPED);
+        when(client.fetch(Plugin.class, "ai-foundation"))
+            .thenReturn(Mono.just(plugin), Mono.empty());
+
+        StepVerifier.create(service.available()).expectNext(false).verifyComplete();
+        StepVerifier.create(service.available()).expectNext(false).verifyComplete();
+        verify(extensionGetter, never()).getEnabledExtension(AiModelService.class);
+    }
+
+    @Test
+    void hidesActionsWhenSoftwareAiSettingIsOff() {
+        var service = new SoftwareAiService(extensionGetter, client, settingFetcher,
+            new SoftwareHtmlSanitizer());
+        var options = new SoftwareAiOptions();
+        options.setEnabled(false);
+        when(settingFetcher.fetch(SoftwareAiOptions.GROUP, SoftwareAiOptions.class))
+            .thenReturn(Mono.just(options));
+
+        StepVerifier.create(service.available()).expectNext(false).verifyComplete();
+        verify(extensionGetter, never()).getEnabledExtension(AiModelService.class);
+    }
+
+    @Test
     void suggestAppParsesJsonObjectFromStreamResult() {
+        arrangeActiveFoundation();
         var options = new SoftwareAiOptions();
         options.setLanguageModelName("configured-model");
         when(settingFetcher.fetch(SoftwareAiOptions.GROUP, SoftwareAiOptions.class))
@@ -354,7 +408,20 @@ class SoftwareAiServiceTest {
             .verifyComplete();
     }
 
+    private static Plugin foundation() {
+        var plugin = new Plugin();
+        plugin.setSpec(new Plugin.PluginSpec());
+        plugin.getSpec().setEnabled(true);
+        plugin.statusNonNull().setPhase(Plugin.Phase.STARTED);
+        return plugin;
+    }
+
+    private void arrangeActiveFoundation() {
+        when(client.fetch(Plugin.class, "ai-foundation")).thenReturn(Mono.just(foundation()));
+    }
+
     private void arrangeAiResponse(GenerateTextResult result) {
+        arrangeActiveFoundation();
         var options = new SoftwareAiOptions();
         options.setLanguageModelName("configured-model");
         when(settingFetcher.fetch(SoftwareAiOptions.GROUP, SoftwareAiOptions.class))

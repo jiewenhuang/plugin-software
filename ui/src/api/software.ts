@@ -293,6 +293,33 @@ export function listDownloadAssets(appNameOrParams: string | DownloadAssetListPa
     .then((response) => response.data)
 }
 
+// Halo's field selector accepts a set of resource names as metadata.name=(a,b).
+// Never send an empty selector, which would list unrelated resources.
+async function listByNames<T>(resource: 'apps' | 'versions', names: (string | undefined)[]) {
+  const unique = [...new Set(names.filter((name) => name && /^[\w.-]+$/.test(name)))]
+  if (!unique.length) {
+    return []
+  }
+  const { data } = await axiosInstance.get<ListResult<T>>(`${base}/${resource}`, {
+    params: { page: 1, size: unique.length, fieldSelector: `metadata.name=(${unique.join(',')})` },
+  })
+  return data.items
+}
+
+export async function getDownloadAssetReferences(assets: DownloadAsset[], apps: SoftwareApp[]) {
+  const knownApps = new Set(apps.map((app) => app.metadata?.name))
+  const missingApps = assets
+    .map((asset) => asset.spec.appName)
+    .filter((name) => !knownApps.has(name))
+  const versionNames = assets.map((asset) => asset.spec.versionName)
+  // A missing or inaccessible reference must not hide the download list.
+  const [extraApps, versions] = await Promise.all([
+    listByNames<SoftwareApp>('apps', missingApps).catch(() => []),
+    listByNames<SoftwareVersion>('versions', versionNames).catch(() => []),
+  ])
+  return { apps: [...apps, ...extraApps], versions }
+}
+
 export function getDownloadAssetStats() {
   return axiosInstance
     .get<DownloadAssetStats>(`${base}/download-assets/stats`)

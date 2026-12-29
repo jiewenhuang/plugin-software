@@ -1,4 +1,4 @@
-import type { DownloadAsset, SoftwareApp, SoftwareOptions } from '@/api/software'
+import type { DownloadAsset, SoftwareApp, SoftwareOptions, SoftwareVersion } from '@/api/software'
 import {
   defaultSoftwareOptions,
   optionLabel,
@@ -31,7 +31,7 @@ export interface DownloadAssetRow {
   appLabel: string
   appIcon: string
   appInitial: string
-  versionName: string
+  versionLabel: string
   platforms: PlatformToken[]
   typeValue: string
   typeLabel: string
@@ -82,9 +82,13 @@ export function buildDownloadAssetRows(
   assets: DownloadAsset[],
   apps: SoftwareApp[],
   options: SoftwareOptions = defaultSoftwareOptions,
+  versions: SoftwareVersion[] = [],
 ): DownloadAssetRow[] {
+  const versionsByName = new Map(versions.map((version) => [version.metadata?.name, version.spec]))
   return assets.map((asset) => {
     const app = appForAsset(asset.spec.appName, apps)
+    const version = asset.spec.versionName ? versionsByName.get(asset.spec.versionName) : undefined
+    const versionLabel = version && version.appName === asset.spec.appName && version.version.trim()
     const typeValue = asset.spec.type || ''
     const providerValue = asset.spec.provider || ''
     return {
@@ -94,7 +98,7 @@ export function buildDownloadAssetRows(
       appLabel: appLabel(asset.spec.appName, apps),
       appIcon: app?.spec.icon || '',
       appInitial: appInitial(app, asset.spec.appName),
-      versionName: asset.spec.versionName || '未关联版本',
+      versionLabel: versionLabel || (asset.spec.versionName ? '版本不可用' : '未关联版本'),
       platforms: platformTokens(app?.spec.platforms ?? app?.spec.platform, options.platforms),
       typeValue,
       typeLabel: downloadTypeLabel(typeValue, options),
@@ -145,7 +149,8 @@ export function filterDownloadAssetRows(
       row.url,
       row.providerLabel,
       row.typeLabel,
-      row.versionName,
+      row.versionLabel,
+      row.source.spec.versionName,
       row.region,
       row.appLabel,
       row.appName,
@@ -273,10 +278,10 @@ function compareText(left: string, right: string) {
 function assetHasProtection(asset: DownloadAsset) {
   return Boolean(
     asset.spec.requiresLogin ||
-      asset.spec.requiresCaptcha ||
-      asset.spec.passwordSecretName ||
-      asset.spec.extractionCode ||
-      asset.spec.hasPasswordSecret ||
-      asset.spec.hasExtractionCode,
+    asset.spec.requiresCaptcha ||
+    asset.spec.passwordSecretName ||
+    asset.spec.extractionCode ||
+    asset.spec.hasPasswordSecret ||
+    asset.spec.hasExtractionCode,
   )
 }

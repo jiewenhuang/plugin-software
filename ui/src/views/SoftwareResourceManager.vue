@@ -5,6 +5,7 @@ import {
   Toast,
   VButton,
   VPageHeader,
+  VPageShell,
   VSpace,
 } from '@halo-dev/components'
 import { utils } from '@halo-dev/ui-shared'
@@ -18,6 +19,7 @@ import {
   deleteTopic,
   emptyTag,
   emptyTopic,
+  getDownloadAssetReferences,
   getDownloadAssetSecret,
   getDownloadAssetStats,
   getSoftwareOptions,
@@ -35,16 +37,14 @@ import {
   type SoftwareOptions,
   type SoftwareTag,
   type SoftwareTopic,
+  type SoftwareVersion,
 } from '@/api/software'
 import CategoryManager from '@/components/categories/CategoryManager.vue'
 import DownloadAssetManager from '@/components/downloads/DownloadAssetManager.vue'
 import TagManager from '@/components/tags/TagManager.vue'
 import TopicManager from '@/components/topics/TopicManager.vue'
 import { defaultSoftwareOptions, normalizeSoftwareOptions } from '@/options/software-options'
-import type {
-  DownloadAssetSortKey,
-  DownloadAssetStatusFilter,
-} from './download-asset-console'
+import type { DownloadAssetSortKey, DownloadAssetStatusFilter } from './download-asset-console'
 import type { TagSortKey, TagStatusFilter } from './tag-console'
 import type { TopicSortKey, TopicStatusFilter } from './topic-console'
 
@@ -94,6 +94,10 @@ const softwareOptions = ref<SoftwareOptions>(defaultSoftwareOptions)
 const apps = ref<SoftwareApp[]>([])
 const appsLoading = ref(false)
 const downloadAssets = ref<DownloadAsset[]>([])
+const downloadReferences = ref<{ apps: SoftwareApp[]; versions: SoftwareVersion[] }>({
+  apps: [],
+  versions: [],
+})
 const downloadStats = ref<DownloadAssetStats>({
   total: 0,
   enabled: 0,
@@ -264,8 +268,7 @@ async function fetchResources() {
       page: query.page,
       size: query.size,
       keyword: query.keyword || undefined,
-      published:
-        query.status === 'published' ? true : query.status === 'draft' ? false : undefined,
+      published: query.status === 'published' ? true : query.status === 'draft' ? false : undefined,
       featured: query.status === 'featured' ? true : undefined,
       sort: topicSortParameter(query.sort),
     })
@@ -306,7 +309,7 @@ async function fetchSoftwareOptions() {
   }
 }
 
-async function fetchDownloadAssets(includeStats = false) {
+async function fetchDownloadAssets(refreshOverview = false) {
   const sequence = ++downloadFetchSequence
   downloadsLoading.value = true
   try {
@@ -323,9 +326,15 @@ async function fetchDownloadAssets(includeStats = false) {
         protection: query.status === 'protected' ? 'protected' : undefined,
         sort: downloadSortParameter(query.sort),
       }),
-      includeStats ? getDownloadAssetStats() : Promise.resolve(undefined),
+      refreshOverview ? getDownloadAssetStats() : undefined,
+      refreshOverview ? fetchAppsForResource() : undefined,
     ])
+    if (sequence !== downloadFetchSequence) {
+      return
+    }
+    const references = await getDownloadAssetReferences(result.items, apps.value)
     if (sequence === downloadFetchSequence) {
+      downloadReferences.value = references
       downloadAssets.value = result.items
       total.value = result.total
       if (stats) {
@@ -344,7 +353,7 @@ async function refreshActiveView() {
     return
   }
   if (activeType.value === 'downloads') {
-    await Promise.all([fetchSoftwareOptions(), fetchAppsForResource(), fetchDownloadAssets(true)])
+    await Promise.all([fetchSoftwareOptions(), fetchDownloadAssets(true)])
     return
   }
   if (activeType.value === 'topics') {
@@ -679,125 +688,134 @@ onMounted(refreshActiveView)
 </script>
 
 <template>
-  <VPageHeader :title="currentLabel">
-    <template #actions>
-      <VSpace>
-        <VButton
-          v-if="isCategoryView"
-          class="category-primary-action"
-          type="secondary"
-          @click="startCategoryCreate"
-        >
-          <template #icon>
-            <IconAddCircle />
-          </template>
-          新建分类
-        </VButton>
-        <VButton
-          v-else-if="activeType === 'tags'"
-          class="console-header-primary-action"
-          type="secondary"
-          @click="startTagCreate"
-        >
-          <template #icon>
-            <IconAddCircle />
-          </template>
-          新建标签
-        </VButton>
-        <VButton
-          v-else-if="activeType === 'topics'"
-          class="console-header-primary-action"
-          type="secondary"
-          @click="startTopicCreate"
-        >
-          <template #icon>
-            <IconAddCircle />
-          </template>
-          新建专题
-        </VButton>
-        <VButton
-          v-else
-          class="console-header-primary-action"
-          type="secondary"
-          @click="startDownloadCreate"
-        >
-          <template #icon>
-            <IconAddCircle />
-          </template>
-          新建链接
-        </VButton>
-      </VSpace>
+  <VPageShell>
+    <template #header>
+      <VPageHeader :title="currentLabel">
+        <template #actions>
+          <VSpace>
+            <VButton
+              v-if="isCategoryView"
+              class="category-primary-action"
+              color="primary"
+              variant="solid"
+              @click="startCategoryCreate"
+            >
+              <template #icon>
+                <IconAddCircle />
+              </template>
+              新建分类
+            </VButton>
+            <VButton
+              v-else-if="activeType === 'tags'"
+              class="console-header-primary-action"
+              color="primary"
+              variant="solid"
+              @click="startTagCreate"
+            >
+              <template #icon>
+                <IconAddCircle />
+              </template>
+              新建标签
+            </VButton>
+            <VButton
+              v-else-if="activeType === 'topics'"
+              class="console-header-primary-action"
+              color="primary"
+              variant="solid"
+              @click="startTopicCreate"
+            >
+              <template #icon>
+                <IconAddCircle />
+              </template>
+              新建专题
+            </VButton>
+            <VButton
+              v-else
+              class="console-header-primary-action"
+              color="primary"
+              variant="solid"
+              @click="startDownloadCreate"
+            >
+              <template #icon>
+                <IconAddCircle />
+              </template>
+              新建链接
+            </VButton>
+          </VSpace>
+        </template>
+      </VPageHeader>
     </template>
-  </VPageHeader>
 
-  <CategoryManager v-if="isCategoryView" ref="categoryManagerRef" />
+    <CategoryManager v-if="isCategoryView" ref="categoryManagerRef" />
 
-  <DownloadAssetManager
-    v-else-if="activeType === 'downloads'"
-    ref="downloadManagerRef"
-    :assets="downloadAssets"
-    :apps="apps"
-    :deleting-name="deletingName"
-    :loading="downloadsLoading"
-    :options="softwareOptions"
-    :stats="downloadStats"
-    :toggling-name="togglingAssetName"
-    :total="total"
-    remote
-    @batch-delete="confirmBatchDeleteDownloads"
-    @copy="copyAssetUrl"
-    @create="createDownloadAsset"
-    @delete="confirmDeleteAsset"
-    @edit="editDownloadAsset"
-    @query-change="updateDownloadQuery"
-    @refresh="refreshActiveView"
-    @selection-change="updateDownloadSelection"
-    @toggle="setAssetEnabled"
-  />
+    <DownloadAssetManager
+      v-else-if="activeType === 'downloads'"
+      ref="downloadManagerRef"
+      :assets="downloadAssets"
+      :apps="downloadReferences.apps"
+      :versions="downloadReferences.versions"
+      :deleting-name="deletingName"
+      :loading="downloadsLoading"
+      :options="softwareOptions"
+      :stats="downloadStats"
+      :toggling-name="togglingAssetName"
+      :total="total"
+      remote
+      @batch-delete="confirmBatchDeleteDownloads"
+      @copy="copyAssetUrl"
+      @create="createDownloadAsset"
+      @delete="confirmDeleteAsset"
+      @edit="editDownloadAsset"
+      @query-change="updateDownloadQuery"
+      @refresh="refreshActiveView"
+      @selection-change="updateDownloadSelection"
+      @toggle="setAssetEnabled"
+    />
 
-  <TagManager
-    v-else-if="activeType === 'tags'"
-    ref="tagManagerRef"
-    :deleting-name="deletingName"
-    :draft="tagDraft"
-    :editing-name="editingName"
-    :loading="loading"
-    :saving="saving"
-    :tags="tagItems"
-    :total="total"
-    remote
-    @batch-delete="confirmBatchDeleteTags"
-    @delete="confirmDelete"
-    @edit="editResource"
-    @query-change="updateTagQuery"
-    @refresh="refreshActiveView"
-    @reset="resetDraft"
-    @save="saveTagFromManager"
-    @selection-change="updateTagSelection"
-  />
+    <TagManager
+      v-else-if="activeType === 'tags'"
+      ref="tagManagerRef"
+      :deleting-name="deletingName"
+      :draft="tagDraft"
+      :editing-name="editingName"
+      :loading="loading"
+      :saving="saving"
+      :tags="tagItems"
+      :total="total"
+      remote
+      @batch-delete="confirmBatchDeleteTags"
+      @delete="confirmDelete"
+      @edit="editResource"
+      @query-change="updateTagQuery"
+      @refresh="refreshActiveView"
+      @reset="resetDraft"
+      @save="saveTagFromManager"
+      @selection-change="updateTagSelection"
+    />
 
-  <TopicManager
-    v-else
-    ref="topicManagerRef"
-    :apps="apps"
-    :apps-loading="appsLoading"
-    :create-request-key="topicCreateRequestKey"
-    :deleting-name="deletingName"
-    :draft="topicDraft"
-    :editing-name="editingName"
-    :loading="loading"
-    :saving="saving"
-    :topics="topicItems"
-    :total="total"
-    remote
-    @batch-delete="confirmBatchDeleteTopics"
-    @delete="confirmDelete"
-    @edit="editResource"
-    @query-change="updateTopicQuery"
-    @refresh="refreshActiveView"
-    @reset="resetDraft"
-    @save="saveTopicFromManager"
-    @search-apps="fetchAppsForResource"
-    @selection-change="updateTopicSelection"
-  />
+    <TopicManager
+      v-else
+      ref="topicManagerRef"
+      :apps="apps"
+      :apps-loading="appsLoading"
+      :create-request-key="topicCreateRequestKey"
+      :deleting-name="deletingName"
+      :draft="topicDraft"
+      :editing-name="editingName"
+      :loading="loading"
+      :saving="saving"
+      :topics="topicItems"
+      :total="total"
+      remote
+      @batch-delete="confirmBatchDeleteTopics"
+      @delete="confirmDelete"
+      @edit="editResource"
+      @query-change="updateTopicQuery"
+      @refresh="refreshActiveView"
+      @reset="resetDraft"
+      @save="saveTopicFromManager"
+      @search-apps="fetchAppsForResource"
+      @selection-change="updateTopicSelection"
+    />
+  </VPageShell>
 </template>

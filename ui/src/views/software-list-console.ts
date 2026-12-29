@@ -12,7 +12,7 @@ export interface SoftwareListStats {
 }
 
 export interface SoftwareStatusMeta {
-  state: 'success' | 'default'
+  color: 'success' | 'neutral'
   text: '已发布' | '草稿'
   className: 'published' | 'draft'
 }
@@ -159,12 +159,12 @@ export function formatDownloadCount(value?: number) {
 export function softwareStatus(app: SoftwareApp): SoftwareStatusMeta {
   return app.spec.published
     ? {
-        state: 'success',
+        color: 'success',
         text: '已发布',
         className: 'published',
       }
     : {
-        state: 'default',
+        color: 'neutral',
         text: '草稿',
         className: 'draft',
       }

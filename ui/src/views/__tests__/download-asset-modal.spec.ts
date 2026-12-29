@@ -32,6 +32,7 @@ vi.mock('@halo-dev/components', async () => {
     VDropdownItem: passthrough('VDropdownItem', 'button'),
     VModal: defineComponent({
       name: 'VModal',
+      props: ['beforeClose'],
       setup(_, { slots }) {
         return () => h('section', [slots.default?.(), slots.footer?.()])
       },
@@ -46,7 +47,7 @@ describe('DownloadAssetModal', () => {
     vi.clearAllMocks()
   })
 
-  it('preserves existing secrets when their authorized read fails', async () => {
+  it('blocks dismissing a pending save and preserves secrets when their read fails', async () => {
     const asset = {
       metadata: { name: 'asset-1' },
       spec: {
@@ -59,7 +60,12 @@ describe('DownloadAssetModal', () => {
       },
     }
     api.getDownloadAssetSecret.mockRejectedValueOnce(new Error('temporary failure'))
-    api.updateDownloadAsset.mockResolvedValueOnce(asset)
+    let finishSave!: () => void
+    api.updateDownloadAsset.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finishSave = resolve
+      }),
+    )
     const wrapper = mount(DownloadAssetModal, {
       props: {
         appName: 'app-1',
@@ -87,13 +93,19 @@ describe('DownloadAssetModal', () => {
       'disabled',
     )
 
-    const saveButton = wrapper.findAll('button').find((button) =>
-      button.text().includes('保存下载源'),
-    )
+    const saveButton = wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('保存下载源'))
     expect(saveButton).toBeDefined()
+    const beforeClose = wrapper.getComponent({ name: 'VModal' }).props('beforeClose')
+    expect(beforeClose()).toBe(true)
     await saveButton?.trigger('click')
+    expect(beforeClose()).toBe(false)
+    finishSave()
     await flushPromises()
 
+    expect(wrapper.findComponent({ name: 'VModal' }).exists()).toBe(false)
+    expect(wrapper.emitted('saved')).toHaveLength(1)
     expect(api.updateDownloadAsset).toHaveBeenCalledOnce()
     const payload = api.updateDownloadAsset.mock.calls[0][1]
     expect(payload.spec).not.toHaveProperty('url')

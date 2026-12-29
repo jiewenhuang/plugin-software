@@ -163,12 +163,12 @@ describe('software list console helpers', () => {
 
   it('derives status and compact platform chips', () => {
     expect(softwareStatus(apps[0])).toEqual({
-      state: 'success',
+      color: 'success',
       text: '已发布',
       className: 'published',
     })
     expect(softwareStatus(apps[1])).toEqual({
-      state: 'default',
+      color: 'neutral',
       text: '草稿',
       className: 'draft',
     })
@@ -178,8 +178,6 @@ describe('software list console helpers', () => {
       { label: 'Windows', shortLabel: 'W', className: 'windows' },
       { label: 'Linux', shortLabel: 'L', className: 'linux' },
     ])
-    expect(platformTokens('')).toEqual([
-      { label: '未设置', shortLabel: '-', className: 'unknown' },
-    ])
+    expect(platformTokens('')).toEqual([{ label: '未设置', shortLabel: '-', className: 'unknown' }])
   })
 })

@@ -25,7 +25,7 @@ spec:
           name: enabled
           label: 启用 AI 辅助
           value: true
-          help: 关闭后，控制台中的 AI 生成按钮会返回不可用提示。
+          help: 关闭后，软件编辑器将隐藏 AI 生成按钮并停止接受生成请求。
 
         - $formkit: text
           name: languageModelName

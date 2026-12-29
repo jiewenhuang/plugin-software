@@ -191,6 +191,29 @@ describe('download asset console helpers', () => {
     expect(rows.map((row) => row.name)).toEqual(['asset-1', 'asset-2'])
   })
 
+  it('shows the linked version number for each download while preserving the resource name', () => {
+    const previous = { spec: { ...assets[0].spec, versionName: 'software-version-mcp-abc123' } }
+    const rows = buildDownloadAssetRows([assets[0], previous], apps, undefined, [
+      {
+        metadata: { name: previous.spec.versionName },
+        spec: { appName: 'halo-app', version: '2.13.3' },
+      },
+      { metadata: { name: 'version-214' }, spec: { appName: 'halo-app', version: '2.14.0' } },
+    ])
+    expect(rows.map((row) => row.versionLabel)).toEqual(['2.14.0', '2.13.3'])
+    expect(rows[1].source.spec.versionName).toBe('software-version-mcp-abc123')
+  })
+
+  it('distinguishes downloads without a reference from unavailable or unrelated versions', () => {
+    const rows = buildDownloadAssetRows(
+      [...assets, { spec: { appName: 'halo-app' } }],
+      apps,
+      undefined,
+      [{ metadata: { name: 'version-214' }, spec: { appName: 'assistant-app', version: '1.2.0' } }],
+    )
+    expect(rows.map((row) => row.versionLabel)).toEqual(['版本不可用', '版本不可用', '未关联版本'])
+  })
+
   it('normalizes platform tokens', () => {
     expect(platformTokens('Windows macOS Linux').map((item) => item.className)).toEqual([
       'windows',
@@ -198,5 +221,4 @@ describe('download asset console helpers', () => {
       'linux',
     ])
   })
-
 })

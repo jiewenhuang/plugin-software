@@ -6,7 +6,7 @@
 
 | 组件    | 要求                                                 |
 | ------- | ---------------------------------------------------- |
-| Halo    | `>= 2.26.0`                                          |
+| Halo    | `>= 2.28.0`                                          |
 | JDK     | 21                                                   |
 | Docker  | 用于 Halo DevTools 开发实例                          |
 | Node.js | 24，与 CI、Node 类型声明及 TypeScript 配置保持一致 |
@@ -14,7 +14,9 @@
 
 Gradle 和 pnpm 均应使用项目提供的 Wrapper 或锁定版本，避免本地工具版本差异影响构建结果。
 
-Console 使用 `@halo-dev/ui-plugin-bundler-kit/vite` 入口，并显式选择 `format: 'iife'`，保留现有 `main.js`、`style.css` 和富文本编辑器样式集成。构建工具 2.26 默认按最低 Halo 版本选择 ESM；切换 ESM 需要一起迁移共享依赖的深层导入、清单和资源加载，不能作为例行依赖升级隐式切换。
+开发平台和 Console 包按 Halo 2.28.0 编译，DevTools 使用 2.28.1。Console 通过 `@halo-dev/ui-plugin-bundler-kit/vite` 显式选择 `format: 'esm'`。Halo 从 JAR 的 `ui/ui-plugin.json` 载入带内容哈希的入口和样式，按需加载 `ui/chunks/` 和 `ui/assets/`。共享依赖使用公共入口，富文本编辑器样式由宿主提供。
+
+插件样式放在 `@layer halo-plugins.software`，通过宿主的 `--ui-*` 变量适配外观。开发依赖 `@halo-dev/design-tokens` 用于测试变量是否存在。避免在插件中重复加载全局基础样式和主题变量。
 
 ## 克隆仓库
 
@@ -69,7 +71,7 @@ plugin-software/
 
 当前 DevTools 配置使用：
 
-- Halo：`2.26.0`
+- Halo：`2.28.1`
 - 访问地址：<http://localhost:8099>
 - Console：<http://localhost:8099/console>
 - Swagger UI：<http://localhost:8099/swagger-ui.html>
@@ -159,7 +161,9 @@ ui/src/api/generated/
 ./gradlew build
 ```
 
-完整构建覆盖 Java 测试、Console UI lint、Vue TypeScript 检查、Vitest 和生产构建。插件 JAR 输出到：
+完整构建覆盖 Java 测试、Console UI lint、Vue TypeScript 检查、Vitest 和生产构建。
+
+`./gradlew verifyPluginUi` 随 `check` 运行，核对 ESM 清单的入口和样式，并比对 JAR 中的全部 UI 文件和 `ui/build/dist/`。构建产物位于以下目录。
 
 ```text
 build/libs/
@@ -196,13 +200,15 @@ git diff --check
 - 未配置 `HALO_PAT` 时，应用市场同步无法成功；配置后发布新 Release。补发失败的同步前，先检查应用市场中是否已有对应版本或草稿，避免重复创建，再重跑原 Release 对应的失败作业。Release 标签决定构建版本（例如 `v1.2.0` 对应 `1.2.0`），发布前确认标签指向已通过 CI 的提交，并检查 Release 正文和制品。
 - `.github/dependabot.yml` 将 Gradle、npm、GitHub Actions 的 `open-pull-requests-limit` 全部设为 `0`，暂停常规版本更新 PR，依赖升级改为按需人工维护。该字段限制同时打开的 PR 数量，不是每月配额；非零值在已有 PR 关闭或合并后仍会为其他更新腾出名额，修改配置也会触发重新检查。
 - `schedule` 是配置必填项；保留的 monthly、分组及版本约束仅供将来明确恢复常规自动更新时使用。限额为 `0` 不会禁用安全更新；安全告警和自动安全修复由仓库 Security 设置单独控制，本次不改变这些设置。安全更新若启用，仍可能创建 PR。
-- 手动升级时，`@types/node` 的 major 版本需与 CI/CD 运行时一致；Vue Router 保持 Halo 2.26 UI 包要求的 `~5.1.0`，minor/major 更新需先核对 Halo peerDependencies。Node 24 的 TypeScript 预设使用 TypeScript 5.9 支持的标准库类型。
+- 手动升级时，`@types/node` 的 major 版本需与 CI/CD 运行时一致；Vue 版本对齐宿主的 `3.5.41`，Vue Router 使用 Halo 2.28 要求的 `~5.6.1`。升级前先核对 Halo 的 peerDependencies。Node 24 的 TypeScript 预设使用 TypeScript 5.9 支持的标准库类型。
 
 ## MCP 开发与验证
 
 MCP API 使用 Maven Central 的正式版 `1.3.0`，仅加入 compileOnly 及测试类路径；插件继续只调用 1.0.0 已有的接口，以保留现有最低版本要求。正式包不能嵌入 `run/halo/mcpserver/api` 或 MCP Java SDK。工具列表、权限和错误契约见 [mcp.md](./mcp.md)。
 
-2026-10-16 依赖升级验证：Gradle 9.8.1 完整构建通过，193 项 Java 测试、55 项前端测试、lint 和类型检查通过；保持新 API 编译结果不变，仅将测试运行时替换为 AI Foundation API 1.0.1 / MCP API 1.0.0 后，193 项 Java 测试再次通过。JAR 保留 IIFE Console JS/CSS，不包含可选插件 API 或 MCP SDK。本轮未重复执行真实 Halo 实例中的安装、编辑器 UI 和 MCP 联调；此前真实实例记录见版本发布说明。
+本轮验证见 [v1.3.0 发布说明](../docs/release-notes-v1.3.0.md)。本地使用 Gradle 9.8.1 构建通过。构建插件仍会触发 Gradle 弃用提示，升级到 Gradle 10 前需按 `--warning-mode all` 的输出核对 DevTools 等插件的兼容性。
+
+历史记录（2026-10-16）中，Gradle 9.8.1 完整构建通过，193 项 Java 测试、55 项前端测试、lint 和类型检查通过；保持新 API 编译结果不变，仅将测试运行时替换为 AI Foundation API 1.0.1 / MCP API 1.0.0 后，193 项 Java 测试再次通过。JAR 保留 IIFE Console JS/CSS，不包含可选插件 API 或 MCP SDK。本轮未重复执行真实 Halo 实例中的安装、编辑器 UI 和 MCP 联调；此前真实实例记录见版本发布说明。
 
 后端重点测试为 `SoftwareResourceOperationsTest` 和 `SoftwareMcpToolProviderTest`，分别覆盖带版本的领域修改、字段清空与敏感配置，以及 45 个 Handler 的输出、开关、参数和超时。现有 Console 查询测试保护 HTTP 兼容行为。
 

@@ -2,7 +2,7 @@
 import { IconArrowDownLine, VDropdown, VDropdownItem } from '@halo-dev/components'
 import { computed } from 'vue'
 
-export interface FilterSelectOption {
+export type FilterSelectOption = {
   label: string
   value: string
   disabled?: boolean
@@ -65,68 +65,70 @@ function selectOption(option: FilterSelectOption) {
 </template>
 
 <style scoped lang="scss">
-.console-filter-select {
-  display: inline-flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  height: 42px;
-  border: 1px solid #dbe3ee;
-  border-radius: 8px;
-  padding: 0 11px;
-  background: #fff;
-  color: #334155;
-  cursor: pointer;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1;
-  transition:
-    border-color 0.15s ease,
-    box-shadow 0.15s ease,
-    color 0.15s ease,
-    background-color 0.15s ease;
-}
+@layer halo-plugins.software {
+  .console-filter-select {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    height: var(--ui-control-height-md);
+    border: 1px solid var(--ui-color-input);
+    border-radius: var(--ui-radius-md);
+    padding: 0 11px;
+    background: var(--ui-color-surface);
+    color: var(--ui-color-foreground-secondary);
+    cursor: pointer;
+    font-size: var(--ui-control-font-size-md);
+    font-weight: 400;
+    line-height: 1;
+    transition:
+      border-color 0.15s ease,
+      box-shadow 0.15s ease,
+      color 0.15s ease,
+      background-color 0.15s ease;
+  }
 
-.console-filter-select:hover,
-.console-filter-select:focus-visible {
-  border-color: #bfdbfe;
-  background: #eff6ff;
-  color: #2563eb;
-}
+  .console-filter-select:hover,
+  .console-filter-select:focus-visible {
+    border-color: color-mix(in srgb, var(--ui-color-primary) 35%, var(--ui-color-border));
+    background: var(--ui-color-primary-soft);
+    color: var(--ui-color-primary-strong);
+  }
 
-.console-filter-select:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
-}
+  .console-filter-select:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 var(--ui-focus-ring-width) var(--ui-color-primary-soft);
+  }
 
-.console-filter-select:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
+  .console-filter-select:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
 
-.console-filter-select span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+  .console-filter-select span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 
-.console-filter-select svg {
-  width: 16px;
-  height: 16px;
-  flex: 0 0 auto;
-  color: #64748b;
-}
+  .console-filter-select svg {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 auto;
+    color: var(--ui-color-foreground-muted);
+  }
 
-.console-filter-select-menu {
-  min-width: 150px;
-  max-width: 260px;
-  max-height: min(320px, calc(100vh - 96px));
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 4px;
-  scrollbar-gutter: stable;
+  .console-filter-select-menu {
+    min-width: 150px;
+    max-width: 260px;
+    max-height: min(320px, calc(100vh - 96px));
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 4px;
+    scrollbar-gutter: stable;
+  }
 }
 </style>

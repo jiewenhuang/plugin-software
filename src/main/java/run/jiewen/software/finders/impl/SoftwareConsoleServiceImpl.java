@@ -2,6 +2,7 @@ package run.jiewen.software.finders.impl;
 
 import static run.halo.app.extension.index.query.Queries.and;
 import static run.halo.app.extension.index.query.Queries.equal;
+import static run.halo.app.extension.index.query.Queries.isNull;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -88,9 +89,7 @@ public class SoftwareConsoleServiceImpl implements SoftwareConsoleService {
         };
         var options = criteria.toListOptions(keyword,
             kind != SoftwareResourceKind.VERSION && kind != SoftwareResourceKind.DOWNLOAD_ASSET,
-            ListOptions.builder().andQuery(
-                run.halo.app.extension.index.query.Queries.isNull("metadata.deletionTimestamp"))
-                .build());
+            ListOptions.builder().build());
         return client.listBy(kind.type(), options, criteria.toPageRequest())
             .map(result -> new ListResult<>(result.getPage(), result.getSize(), result.getTotal(),
                 result.getItems().stream().map(AbstractExtension.class::cast).toList()));
@@ -243,7 +242,7 @@ public class SoftwareConsoleServiceImpl implements SoftwareConsoleService {
 
     @Override
     public Mono<SoftwareConsoleStatsVo> getAppStats() {
-        return client.listAll(SoftwareApp.class, ListOptions.builder().build(), Sort.unsorted())
+        return client.listAll(SoftwareApp.class, activeResources(), Sort.unsorted())
             .collect(AppStatsAccumulator::new, AppStatsAccumulator::accept)
             .map(stats -> {
                 return SoftwareConsoleStatsVo.builder()
@@ -371,9 +370,13 @@ public class SoftwareConsoleServiceImpl implements SoftwareConsoleService {
 
     @Override
     public Mono<DownloadAssetStatsVo> getDownloadAssetStats() {
-        return client.listAll(DownloadAsset.class, ListOptions.builder().build(), Sort.unsorted())
+        return client.listAll(DownloadAsset.class, activeResources(), Sort.unsorted())
             .collect(DownloadAssetStatsAccumulator::new, DownloadAssetStatsAccumulator::accept)
             .map(DownloadAssetStatsAccumulator::toVo);
+    }
+
+    private static ListOptions activeResources() {
+        return ListOptions.builder().andQuery(isNull("metadata.deletionTimestamp")).build();
     }
 
     @Override

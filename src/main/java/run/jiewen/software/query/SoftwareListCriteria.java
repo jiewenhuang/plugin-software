@@ -54,9 +54,9 @@ public record SoftwareListCriteria(Map<String, Object> filters, int page, int si
         if (options.getFieldSelector() != null) {
             query = append(query, (Condition) options.getFieldSelector().query());
         }
-        if (query != null) {
-            options.setFieldSelector(FieldSelector.of(query));
-        }
+        // Halo acknowledges deletion before garbage collection removes the resource.
+        options.setFieldSelector(
+            FieldSelector.of(append(query, isNull("metadata.deletionTimestamp"))));
         return options;
     }
 

@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="https://github.com/jiewenhuang/plugin-software/actions/workflows/ci.yaml"><img src="https://github.com/jiewenhuang/plugin-software/actions/workflows/ci.yaml/badge.svg" alt="CI" /></a>
-  <img src="https://img.shields.io/badge/Halo-%E2%89%A52.26.0-6248ff" alt="Halo >= 2.26.0" />
+  <img src="https://img.shields.io/badge/Halo-%E2%89%A52.28.0-6248ff" alt="Halo >= 2.28.0" />
   <img src="https://img.shields.io/badge/Java-21-e76f00" alt="Java 21" />
   <img src="https://img.shields.io/badge/Vue-3.5-42b883" alt="Vue 3.5" />
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-3da639" alt="GPL-3.0" /></a>
@@ -64,11 +64,13 @@ Software Manager 为 Halo 提供完整的软件领域模型、Console 管理界�
 
 | 组件           | 要求                                    |
 | -------------- | --------------------------------------- |
-| Halo           | `>= 2.26.0`                             |
+| Halo           | `>= 2.28.0`                             |
 | Java           | 源码构建需要 Java 21                    |
 | Node.js / pnpm | Console UI 构建建议 Node.js 24、pnpm 10 |
 | MCP Server     | 可选，`>=1.0.0 & <2.0.0`；编译 API 1.3.0，保留 1.0.0 调用契约 |
 | AI Foundation  | 可选，不影响软件管理核心能力            |
+
+软件中心 v1.3.0 推荐搭配 Halo **2.28.1**，使用该版本对本地附件上传和弹窗编辑器的修复。仍使用 Halo 2.26 或 2.27 的站点可继续使用 v1.2.0。升级步骤和验证范围见 [v1.3.0 发布说明](./docs/release-notes-v1.3.0.md)。
 
 ### 安装插件
 
@@ -168,7 +170,7 @@ name: <SoftwareApp.metadata.name>
 
 1.2.0 增加持久化 requestId 防重复创建、容忍统计变更的编辑，以及发布准备和删除影响查询。已有客户端可继续使用原参数；新工具需要为密钥另外授权。
 
-完整使用方法见 [MCP 接入文档](./dev/mcp.md)。软件中心 1.2.0 延续 1.1.0 的最低 Halo 2.26.0 要求。
+完整使用方法见 [MCP 接入文档](./dev/mcp.md)。
 
 ## 可选 AI 集成
 
@@ -179,7 +181,7 @@ pluginDependencies:
     ai-foundation?: ">=1.0.0-SNAPSHOT & <2.0.0"
 ```
 
-未安装或禁用 AI Foundation 时，软件管理、公共 API、Finder 和主题路由仍正常工作；Console 隐藏 AI 操作。
+仅当 AI Foundation 已启动、模型服务扩展可用且软件中心已开启 AI 辅助时，编辑器才显示 AI 操作。软件管理、公共 API、Finder 和主题路由可独立运行。
 
 ## 项目结构
 

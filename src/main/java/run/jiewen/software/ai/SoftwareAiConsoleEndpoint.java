@@ -7,7 +7,7 @@ import static org.springdoc.core.fn.builders.schema.Builder.schemaBuilder;
 import static org.springdoc.webflux.core.fn.SpringdocRouteBuilder.route;
 
 import java.util.Map;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import java.util.Optional;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.server.RouterFunction;
@@ -18,25 +18,25 @@ import run.halo.app.core.extension.endpoint.CustomEndpoint;
 import run.halo.app.extension.GroupVersion;
 
 @Component
-@ConditionalOnClass(name = "run.halo.aifoundation.AiModelService")
 public class SoftwareAiConsoleEndpoint implements CustomEndpoint {
 
-    private final SoftwareAiAssistant softwareAiAssistant;
+    private final Optional<SoftwareAiAssistant> softwareAiAssistant;
 
-    public SoftwareAiConsoleEndpoint(SoftwareAiAssistant softwareAiAssistant) {
+    public SoftwareAiConsoleEndpoint(Optional<SoftwareAiAssistant> softwareAiAssistant) {
         this.softwareAiAssistant = softwareAiAssistant;
     }
 
     @Override
     public RouterFunction<ServerResponse> endpoint() {
         final var aiTag = "console.api.software.jiewen.run/v1alpha1/SoftwareAi";
-        return route()
+        var routes = route()
             .GET("ai/capabilities", this::getCapabilities,
                 builder -> builder.operationId("GetSoftwareAiCapabilities")
                     .description("Report whether optional AI editor assistance is available.")
                     .tag(aiTag)
-                    .response(responseBuilder().implementation(Map.class)))
-            .POST("ai/apps/suggestions", this::suggestApp,
+                    .response(responseBuilder().implementation(Map.class)));
+        softwareAiAssistant.ifPresent(assistant ->
+            routes.POST("ai/apps/suggestions", request -> suggestApp(request, assistant),
                 builder -> builder.operationId("SuggestSoftwareAppByAi")
                     .description("Generate software app SEO and content suggestions by AI.")
                     .tag(aiTag)
@@ -46,20 +46,21 @@ public class SoftwareAiConsoleEndpoint implements CustomEndpoint {
                             .mediaType(MediaType.APPLICATION_JSON_VALUE)
                             .schema(schemaBuilder()
                                 .implementation(SoftwareAppAiSuggestionRequest.class))))
-                    .response(responseBuilder().implementation(SoftwareAppAiSuggestion.class)))
-            .build();
+                    .response(responseBuilder().implementation(SoftwareAppAiSuggestion.class))));
+        return routes.build();
     }
 
     private Mono<ServerResponse> getCapabilities(ServerRequest request) {
-        return softwareAiAssistant.available()
+        return softwareAiAssistant.map(SoftwareAiAssistant::available)
+            .orElseGet(() -> Mono.just(false))
             .flatMap(available -> ServerResponse.ok()
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(Map.of("available", available)));
     }
 
-    private Mono<ServerResponse> suggestApp(ServerRequest request) {
+    private Mono<ServerResponse> suggestApp(ServerRequest request, SoftwareAiAssistant assistant) {
         return request.bodyToMono(SoftwareAppAiSuggestionRequest.class)
-            .flatMap(body -> softwareAiAssistant.suggestApp(body.getApp(), body.getInstruction(),
+            .flatMap(body -> assistant.suggestApp(body.getApp(), body.getInstruction(),
                 body.target()))
             .flatMap(suggestion -> ServerResponse.ok().bodyValue(suggestion));
     }

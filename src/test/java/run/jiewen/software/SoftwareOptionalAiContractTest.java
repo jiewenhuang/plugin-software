@@ -35,9 +35,9 @@ class SoftwareOptionalAiContractTest {
     }
 
     @Test
-    void aiBeansAreConditionalOnAiFoundationApi() {
+    void onlyTheModelServiceRequiresAiFoundationClasses() {
         assertAiFoundationCondition(SoftwareAiService.class);
-        assertAiFoundationCondition(SoftwareAiConsoleEndpoint.class);
+        assertThat(SoftwareAiConsoleEndpoint.class.getAnnotation(ConditionalOnClass.class)).isNull();
     }
 
     @Test

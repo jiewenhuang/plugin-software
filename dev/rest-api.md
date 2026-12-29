@@ -231,7 +231,7 @@ Console API 前缀：
 
 ### Console 列表参数
 
-所有列表端点支持 Halo 标准的 `page`、`size`、`sort`、`labelSelector` 和 `fieldSelector`。常用领域参数：
+所有列表端点支持 Halo 标准的 `page`、`size`、`sort`、`labelSelector` 和 `fieldSelector`。Console 列表及软件、下载源统计排除已标记删除的资源，以便删除后立即刷新。各资源可用的业务筛选参数如下。
 
 | 资源   | 参数                                                            |
 | ------ | --------------------------------------------------------------- |
@@ -275,6 +275,8 @@ Console 写入接口采用明确的替换/合并语义：表单保存完整资�
 
 AI Foundation 是可选依赖，不影响软件管理、Finder、主题 Router 或公共 API。
 
+仅当软件中心启用 AI 辅助、AI Foundation 启用并处于 `STARTED` 状态、模型服务扩展可用时，能力查询才返回 `available: true`。该检查不调用远程模型。生成请求会重新检查启用状态。缺少 AI Foundation API 时，能力查询仍返回 `available: false`，生成端点不注册。
+
 | 方法与路径                  | 权限     | 说明                            |
 | --------------------------- | -------- | ------------------------------- |
 | `GET /ai/capabilities`      | 软件查看 | 返回 `{ "available": boolean }` |
@@ -310,7 +312,7 @@ AI Foundation 是可选依赖，不影响软件管理、Finder、主题 Router �
 }
 ```
 
-AI Foundation 未安装或插件条件不满足时，AI Endpoint 不会注册；Console 应根据 capability 和插件状态隐藏相关操作。
+按 [Halo API 权限控制规则](https://docs.halo.run/developer-guide/plugin/security/role-template)，`GET /ai/capabilities` 映射为资源 `ai` 和名称 `capabilities`，`POST /ai/apps/suggestions` 映射为子资源 `ai/suggestions` 和名称 `apps`。两者分别使用 `get` 和 `create`，只授予对应的角色。
 
 ## 原始 Extension API
 

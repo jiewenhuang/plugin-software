@@ -39,6 +39,26 @@ class SoftwareRoleTemplateTest {
     }
 
     @Test
+    void aiRulesUseHaloResourceNamesAndKeepGenerationSeparateFromView() throws IOException {
+        var roleTemplate = Files.readString(
+            Path.of("src/main/resources/extensions/roleTemplate.yaml"));
+        var documents = java.util.Arrays.asList(roleTemplate.split("---"));
+        var view = documents.stream()
+            .filter(document -> document.contains("name: role-template-software-view"))
+            .findFirst().orElseThrow();
+        var manage = documents.stream()
+            .filter(document -> document.contains("name: role-template-software-manage"))
+            .findFirst().orElseThrow();
+
+        assertThat(view).contains("resources: [ \"ai\" ]", "resourceNames: [ \"capabilities\" ]",
+                "verbs: [ \"get\" ]")
+            .doesNotContain("ai/suggestions", "ai/capabilities");
+        assertThat(manage).contains("resources: [ \"ai/suggestions\" ]",
+                "resourceNames: [ \"apps\" ]", "verbs: [ \"create\" ]")
+            .doesNotContain("ai/apps/suggestions", "download-assets/secrets");
+    }
+
+    @Test
     void builtInRolesDoNotGrantRawExtensionApiAccess() throws IOException {
         var roleTemplate = Files.readString(
             Path.of("src/main/resources/extensions/roleTemplate.yaml"));

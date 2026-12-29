@@ -73,7 +73,10 @@ async function save() {
     Toast.warning('版本号必填')
     return
   }
-  if (draft.sizeBytes && (!Number.isFinite(Number(draft.sizeBytes)) || Number(draft.sizeBytes) < 0)) {
+  if (
+    draft.sizeBytes &&
+    (!Number.isFinite(Number(draft.sizeBytes)) || Number(draft.sizeBytes) < 0)
+  ) {
     Toast.warning('安装包大小必须是非负数字')
     return
   }
@@ -117,10 +120,10 @@ defineExpose({ openCreate, openEdit })
 
 <template>
   <VModal
+    :before-close="() => !saving"
     v-if="visible"
     :title="draft.name ? '编辑版本' : '添加版本'"
     :width="760"
-    :body-class="['software-child-resource-modal-body']"
     @close="close"
   >
     <div class="modal-form">
@@ -129,7 +132,7 @@ defineExpose({ openCreate, openEdit })
           <span>版本号 *</span>
           <input
             v-model.trim="draft.version"
-            class="field"
+            class="software-control"
             name="software-version"
             placeholder="1.0.0"
             autocomplete="off"
@@ -139,7 +142,7 @@ defineExpose({ openCreate, openEdit })
           <span>构建号</span>
           <input
             v-model.trim="draft.build"
-            class="field"
+            class="software-control"
             name="software-version-build"
             placeholder="build 123"
             autocomplete="off"
@@ -149,7 +152,7 @@ defineExpose({ openCreate, openEdit })
           <span>发布日期</span>
           <input
             v-model="draft.releaseDate"
-            class="field"
+            class="software-control"
             name="software-version-release-date"
             type="date"
           />
@@ -158,7 +161,7 @@ defineExpose({ openCreate, openEdit })
           <span>最低系统</span>
           <input
             v-model.trim="draft.minOsVersion"
-            class="field"
+            class="software-control"
             name="software-version-min-os"
             placeholder="macOS 13.0"
             autocomplete="off"
@@ -168,7 +171,7 @@ defineExpose({ openCreate, openEdit })
           <span>最高系统</span>
           <input
             v-model.trim="draft.maxOsVersion"
-            class="field"
+            class="software-control"
             name="software-version-max-os"
             placeholder="macOS 15.x"
             autocomplete="off"
@@ -196,7 +199,7 @@ defineExpose({ openCreate, openEdit })
           <span>大小 bytes</span>
           <input
             v-model.trim="draft.sizeBytes"
-            class="field"
+            class="software-control"
             name="software-version-size-bytes"
             placeholder="104857600"
             type="number"
@@ -217,7 +220,7 @@ defineExpose({ openCreate, openEdit })
           <span>SHA-256</span>
           <input
             v-model.trim="draft.sha256"
-            class="field checksum-field"
+            class="software-control checksum-field"
             name="software-version-sha256"
             minlength="64"
             maxlength="64"
@@ -229,7 +232,7 @@ defineExpose({ openCreate, openEdit })
           <span>MD5（兼容旧来源）</span>
           <input
             v-model.trim="draft.md5"
-            class="field checksum-field"
+            class="software-control checksum-field"
             name="software-version-md5"
             minlength="32"
             maxlength="32"
@@ -240,20 +243,20 @@ defineExpose({ openCreate, openEdit })
       </div>
       <label class="block-field">
         <span>更新说明</span>
-        <textarea v-model.trim="draft.changelog" class="textarea" rows="5" />
+        <textarea v-model.trim="draft.changelog" class="software-control" rows="5" />
       </label>
       <label class="block-field">
         <span>安装说明</span>
-        <textarea v-model.trim="draft.installGuide" class="textarea" rows="4" />
+        <textarea v-model.trim="draft.installGuide" class="software-control" rows="4" />
       </label>
       <label class="block-field">
         <span>安装警告（每行一条）</span>
-        <textarea v-model.trim="draft.installWarnings" class="textarea" rows="3" />
+        <textarea v-model.trim="draft.installWarnings" class="software-control" rows="3" />
       </label>
     </div>
     <template #footer>
       <VSpace>
-        <VButton type="secondary" :loading="saving" @click="save">
+        <VButton color="primary" variant="solid" :loading="saving" @click="save">
           {{ draft.name ? '保存版本' : '添加版本' }}
         </VButton>
         <VButton :disabled="saving" @click="close">取消</VButton>
@@ -263,92 +266,51 @@ defineExpose({ openCreate, openEdit })
 </template>
 
 <style scoped lang="scss">
-.modal-form {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
+@layer halo-plugins.software {
+  .modal-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
 
-:global(.software-child-resource-modal-body) {
-  max-height: calc(100vh - 220px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding-right: 18px;
-}
-
-.form-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-}
-
-label,
-.block-field,
-.relation-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  color: #374151;
-  font-size: 13px;
-}
-
-.field,
-.textarea {
-  width: 100%;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-  background: #fff;
-  color: #111827;
-  font-size: 14px;
-}
-
-.field {
-  height: 34px;
-  padding: 0 10px;
-}
-
-.textarea {
-  padding: 10px;
-  resize: vertical;
-}
-
-.field:focus,
-.textarea:focus {
-  border-color: #60a5fa;
-  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.16);
-  outline: none;
-}
-
-.full-span,
-.relation-field {
-  grid-column: 1 / -1;
-}
-
-.block-field {
-  margin-top: 0;
-}
-
-.editor-select {
-  min-width: 0;
-}
-
-.editor-select :deep(.console-filter-select) {
-  height: 34px;
-  border-color: #d1d5db;
-  border-radius: 6px;
-  color: #111827;
-  font-size: 14px;
-  font-weight: 400;
-}
-
-.checksum-field {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-}
-
-@media (max-width: 720px) {
   .form-grid {
-    grid-template-columns: 1fr;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  label,
+  .block-field,
+  .relation-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    color: var(--ui-color-foreground-secondary);
+    font-size: 13px;
+  }
+
+  .full-span,
+  .relation-field {
+    grid-column: 1 / -1;
+  }
+
+  .block-field {
+    margin-top: 0;
+  }
+
+  .editor-select {
+    min-width: 0;
+  }
+
+  .checksum-field {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  @media (max-width: 720px) {
+    .form-grid {
+      grid-template-columns: 1fr;
+    }
   }
 }
 </style>

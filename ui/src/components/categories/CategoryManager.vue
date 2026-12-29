@@ -9,13 +9,15 @@ import {
   IconGrid,
   IconLink,
   IconListSettings,
-  IconRefreshLine,
   IconRiPencilFill,
   IconSave,
   Toast,
   VButton,
   VEmpty,
   VLoading,
+  VSkeleton,
+  VTable,
+  type TableColumn,
   VModal,
   VPagination,
   VSpace,
@@ -32,13 +34,12 @@ import {
   updateCategory,
   type SoftwareCategory,
 } from '@/api/software'
-import ConsoleFilterSelect, { type FilterSelectOption } from '@/components/ConsoleFilterSelect.vue'
-import ConsoleIconButton from '@/components/console/ConsoleIconButton.vue'
+import ConsoleListFilter from '@/components/console/ConsoleListFilter.vue'
+import type { FilterSelectOption } from '@/components/ConsoleFilterSelect.vue'
 import ConsolePageScaffold from '@/components/console/ConsolePageScaffold.vue'
 import ConsoleStatCard from '@/components/console/ConsoleStatCard.vue'
 import ConsoleStatsGrid from '@/components/console/ConsoleStatsGrid.vue'
 import ConsoleTableCard from '@/components/console/ConsoleTableCard.vue'
-import ConsoleTextButton from '@/components/console/ConsoleTextButton.vue'
 import ConsoleToolbar from '@/components/console/ConsoleToolbar.vue'
 import {
   buildCategoryRows,
@@ -83,9 +84,6 @@ const isEditing = computed(() => Boolean(editingName.value))
 const composerTitle = computed(() => (isEditing.value ? '编辑分类' : '新建分类'))
 const canSave = computed(() =>
   Boolean(draft.value.spec.displayName?.trim() && draft.value.spec.slug?.trim()),
-)
-const hasFilters = computed(() =>
-  Boolean(keyword.value || selectedParent.value || selectedStatus.value),
 )
 const parentOptions = computed<FilterSelectOption[]>(() => [
   { label: '全部分类', value: '' },
@@ -255,11 +253,7 @@ function handleDragOver(node: CategoryTreeNode, event: DragEvent) {
   const bounds = (event.currentTarget as HTMLElement).getBoundingClientRect()
   const offsetY = event.clientY - bounds.top
   dropPosition.value =
-    offsetY < bounds.height * 0.28
-      ? 'before'
-      : offsetY > bounds.height * 0.72
-        ? 'after'
-        : 'inside'
+    offsetY < bounds.height * 0.28 ? 'before' : offsetY > bounds.height * 0.72 ? 'after' : 'inside'
   dropTargetName.value = node.name
   if (event.dataTransfer) {
     event.dataTransfer.dropEffect = 'move'
@@ -327,8 +321,8 @@ async function dropOn(node: CategoryTreeNode, event: DragEvent) {
 function canDropOn(targetName: string) {
   return Boolean(
     draggingName.value &&
-      draggingName.value !== targetName &&
-      !isDescendant(targetName, draggingName.value),
+    draggingName.value !== targetName &&
+    !isDescendant(targetName, draggingName.value),
   )
 }
 
@@ -340,8 +334,7 @@ function clearDragState() {
 
 function isParentOptionDisabled(name: string) {
   return Boolean(
-    editingName.value &&
-      (name === editingName.value || isDescendant(name, editingName.value)),
+    editingName.value && (name === editingName.value || isDescendant(name, editingName.value)),
   )
 }
 
@@ -428,40 +421,34 @@ onBeforeUnmount(() => {
 })
 
 defineExpose({ openCreate })
+
+const columns = [
+  { id: 'category', header: '分类名称' },
+  { id: 'apps', header: '软件数', meta: { align: 'right', minWidth: 90 } },
+  { id: 'status', header: '状态', meta: { minWidth: 100 } },
+  { id: 'created', header: '创建时间', meta: { minWidth: 126 } },
+  { id: 'actions', header: '操作', meta: { align: 'right', minWidth: 120 } },
+] satisfies TableColumn<(typeof pageRows.value)[number]>[]
 </script>
 
 <template>
   <ConsolePageScaffold class="category-console">
     <ConsoleTableCard>
-      <ConsoleToolbar>
-        <template #left>
-          <SearchInput v-model="keyword" placeholder="搜索分类名称" />
-          <ConsoleFilterSelect
-            v-model="selectedParent"
-            class="category-select"
-            :options="parentOptions"
-            aria-label="筛选父级分类"
-          />
-          <ConsoleFilterSelect
-            v-model="selectedStatus"
-            class="category-select"
-            :options="statusOptions"
-            aria-label="筛选分类状态"
-          />
-          <ConsoleFilterSelect
-            v-model="selectedSort"
-            class="category-select wide"
-            :options="sortOptions"
-            aria-label="分类排序"
-          />
-        </template>
-        <template #right>
-          <ConsoleTextButton v-if="hasFilters" @click="clearFilters">重置</ConsoleTextButton>
-          <ConsoleIconButton title="刷新" @click="fetchCategories(true)">
-            <IconRefreshLine :class="{ spinning: loading }" />
-          </ConsoleIconButton>
-        </template>
-      </ConsoleToolbar>
+      <template #toolbar>
+        <ConsoleToolbar
+          v-model="keyword"
+          label="分类"
+          name="category-keyword"
+          placeholder="搜索分类名称"
+          :loading="loading"
+          @reset="clearFilters"
+          @refresh="fetchCategories(true)"
+        >
+          <ConsoleListFilter label="父级分类" v-model="selectedParent" :options="parentOptions" />
+          <ConsoleListFilter label="状态" v-model="selectedStatus" :options="statusOptions" />
+          <ConsoleListFilter label="排序" v-model="selectedSort" :options="sortOptions" />
+        </ConsoleToolbar>
+      </template>
     </ConsoleTableCard>
 
     <div class="category-main-grid">
@@ -545,17 +532,45 @@ defineExpose({ openCreate })
             </div>
           </div>
           <ConsoleStatsGrid class="category-stats">
-            <ConsoleStatCard tone="blue" label="总分类数" :value="formatNumber(stats.total)" meta="所有分类数量">
-              <template #icon><IconGrid /></template>
+            <ConsoleStatCard
+              tone="blue"
+              label="总分类数"
+              :value="formatNumber(stats.total)"
+              meta="所有分类数量"
+            >
+              <template #icon>
+                <IconGrid />
+              </template>
             </ConsoleStatCard>
-            <ConsoleStatCard tone="green" label="启用数" :value="formatNumber(stats.enabled)" meta="已启用分类">
-              <template #icon><IconCheckboxCircle /></template>
+            <ConsoleStatCard
+              tone="green"
+              label="启用数"
+              :value="formatNumber(stats.enabled)"
+              meta="已启用分类"
+            >
+              <template #icon>
+                <IconCheckboxCircle />
+              </template>
             </ConsoleStatCard>
-            <ConsoleStatCard tone="amber" label="停用数" :value="formatNumber(stats.disabled)" meta="已停用分类">
-              <template #icon><IconArrowDownCircleLine /></template>
+            <ConsoleStatCard
+              tone="amber"
+              label="停用数"
+              :value="formatNumber(stats.disabled)"
+              meta="已停用分类"
+            >
+              <template #icon>
+                <IconArrowDownCircleLine />
+              </template>
             </ConsoleStatCard>
-            <ConsoleStatCard tone="violet" label="未分类数" :value="formatNumber(stats.uncategorizedApps)" meta="未分配软件">
-              <template #icon><IconLink /></template>
+            <ConsoleStatCard
+              tone="violet"
+              label="未分类数"
+              :value="formatNumber(stats.uncategorizedApps)"
+              meta="未分配软件"
+            >
+              <template #icon>
+                <IconLink />
+              </template>
             </ConsoleStatCard>
           </ConsoleStatsGrid>
         </ConsoleTableCard>
@@ -565,64 +580,60 @@ defineExpose({ openCreate })
             <strong>分类列表</strong>
             <span>当前筛选：{{ parentLabel(selectedParent) }}</span>
           </div>
-          <VLoading v-if="loading" />
+          <VSkeleton v-if="loading" width="100%" :height="128" />
           <VEmpty v-else-if="!pageRows.length" title="没有匹配的分类">
-            <template #actions><VButton @click="clearFilters">重置筛选</VButton></template>
+            <template #actions>
+              <VButton @click="clearFilters">重置筛选</VButton>
+            </template>
           </VEmpty>
-          <div v-else class="table-wrap">
-            <table class="category-table">
-              <thead>
-                <tr>
-                  <th>分类名称</th>
-                  <th>软件数</th>
-                  <th>状态</th>
-                  <th>创建时间</th>
-                  <th class="actions-col">操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="row in pageRows" :key="row.name">
-                  <td>
-                    <div class="category-name-cell">
-                      <span class="category-folder"></span>
-                      <div>
-                        <strong>{{ row.displayName }}</strong>
-                        <small>/{{ row.slug }} / {{ row.name }}</small>
-                      </div>
-                    </div>
-                  </td>
-                  <td>{{ formatNumber(row.appCount) }}</td>
-                  <td>
-                    <VStatusDot
-                      :state="row.visible ? 'success' : 'default'"
-                      :text="row.visible ? '启用' : '停用'"
-                    />
-                  </td>
-                  <td>{{ formatCategoryDate(row.createdAt) }}</td>
-                  <td class="actions-col">
-                    <VSpace>
-                      <button class="table-icon-button" type="button" title="编辑" @click="openEdit(row.source)">
-                        <IconRiPencilFill />
-                      </button>
-                      <button
-                        class="table-icon-button danger"
-                        type="button"
-                        title="删除"
-                        :disabled="deletingName === row.name"
-                        @click="confirmDelete(row.source)"
-                      >
-                        <IconDeleteBin />
-                      </button>
-                    </VSpace>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+          <VTable v-else :data="pageRows" :columns="columns" row-key="name">
+            <template #cell-category="{ original: row }">
+              <div class="category-name-cell">
+                <span class="category-folder"></span>
+                <div>
+                  <strong>{{ row.displayName }}</strong>
+                  <small>/{{ row.slug }} / {{ row.name }}</small>
+                </div>
+              </div>
+            </template>
+            <template #cell-apps="{ original: row }">{{ formatNumber(row.appCount) }}</template>
+            <template #cell-status="{ original: row }">
+              <VStatusDot
+                :color="row.visible ? 'success' : 'neutral'"
+                :text="row.visible ? '启用' : '停用'"
+              />
+            </template>
+            <template #cell-created="{ original: row }">{{
+              formatCategoryDate(row.createdAt)
+            }}</template>
+            <template #cell-actions="{ original: row }">
+              <div class="actions-col" @click.stop>
+                <VSpace>
+                  <button
+                    class="table-icon-button"
+                    type="button"
+                    title="编辑"
+                    @click="openEdit(row.source)"
+                  >
+                    <IconRiPencilFill />
+                  </button>
+                  <button
+                    class="table-icon-button danger"
+                    type="button"
+                    title="删除"
+                    :disabled="deletingName === row.name"
+                    @click="confirmDelete(row.source)"
+                  >
+                    <IconDeleteBin />
+                  </button>
+                </VSpace></div
+            ></template>
+          </VTable>
           <template #footer>
             <div class="category-pagination">
               <span>共 {{ total }} 条</span>
               <VPagination
+                :show-total="false"
                 v-model:page="page"
                 v-model:size="size"
                 :total="total"
@@ -635,20 +646,26 @@ defineExpose({ openCreate })
     </div>
   </ConsolePageScaffold>
 
-  <VModal v-if="composerOpen" :title="composerTitle" :width="720" @close="closeComposer">
+  <VModal
+    :before-close="() => !saving"
+    v-if="composerOpen"
+    :title="composerTitle"
+    :width="720"
+    @close="closeComposer"
+  >
     <p class="modal-description">维护分类名称、公开路径、父级关系和展示状态。</p>
     <div class="category-form-grid">
       <label>
         <span>分类名称</span>
-        <input v-model.trim="draft.spec.displayName" class="field" />
+        <input v-model.trim="draft.spec.displayName" class="software-control" />
       </label>
       <label>
         <span>公开 slug</span>
-        <input v-model.trim="draft.spec.slug" class="field" />
+        <input v-model.trim="draft.spec.slug" class="software-control" />
       </label>
       <label>
         <span>父级分类</span>
-        <select v-model="draft.spec.parentName" class="field">
+        <select v-model="draft.spec.parentName" class="software-control">
           <option value="">无父级</option>
           <option
             v-for="item in rows"
@@ -662,11 +679,16 @@ defineExpose({ openCreate })
       </label>
       <label>
         <span>图标</span>
-        <input v-model.trim="draft.spec.icon" class="field" />
+        <input v-model.trim="draft.spec.icon" class="software-control" />
       </label>
       <label>
         <span>排序</span>
-        <input v-model.number="draft.spec.priority" class="field" type="number" min="0" />
+        <input
+          v-model.number="draft.spec.priority"
+          class="software-control"
+          type="number"
+          min="0"
+        />
       </label>
       <label class="switch-field category-switch">
         <VSwitch v-model="draft.spec.visible" />
@@ -674,14 +696,22 @@ defineExpose({ openCreate })
       </label>
       <label class="category-form-full">
         <span>描述</span>
-        <textarea v-model.trim="draft.spec.description" class="textarea" rows="4" />
+        <textarea v-model.trim="draft.spec.description" class="software-control" rows="4" />
       </label>
     </div>
     <template #footer>
       <VSpace>
         <VButton :disabled="saving" @click="closeComposer">取消</VButton>
-        <VButton type="secondary" :disabled="!canSave" :loading="saving" @click="save">
-          <template #icon><IconSave /></template>
+        <VButton
+          color="primary"
+          variant="solid"
+          :disabled="!canSave"
+          :loading="saving"
+          @click="save"
+        >
+          <template #icon>
+            <IconSave />
+          </template>
           {{ isEditing ? '保存修改' : '新建分类' }}
         </VButton>
       </VSpace>
@@ -690,403 +720,328 @@ defineExpose({ openCreate })
 </template>
 
 <style scoped lang="scss">
-.category-select {
-  min-width: 146px;
-}
-
-.category-select.wide {
-  min-width: 170px;
-}
-
-.category-main-grid {
-  display: grid;
-  grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
-  gap: 22px;
-}
-
-.category-content {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  min-width: 0;
-}
-
-.category-panel-heading,
-.category-table-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 18px 20px;
-}
-
-.category-panel-heading {
-  border-bottom: 1px solid #eef2f7;
-}
-
-.category-table-heading {
-  padding-bottom: 12px;
-}
-
-.category-table-heading strong,
-.panel-title strong {
-  color: #0f172a;
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.category-table-heading span {
-  color: #64748b;
-  font-size: 12px;
-}
-
-.panel-title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.panel-title svg {
-  width: 18px;
-  height: 18px;
-  color: #45617f;
-}
-
-.tree-add,
-.table-icon-button {
-  display: inline-grid;
-  place-items: center;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: #48637f;
-  cursor: pointer;
-}
-
-.tree-add {
-  width: 30px;
-  height: 30px;
-}
-
-.tree-add:hover,
-.table-icon-button:hover {
-  background: #eef6ff;
-  color: #0c7ff2;
-}
-
-.category-tree {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 12px 14px 16px;
-}
-
-.tree-node {
-  position: relative;
-  display: grid;
-  grid-template-columns: 20px auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  border: 0;
-  border-radius: 8px;
-  padding: 0 10px 0 calc(8px + var(--tree-indent, 0px));
-  background: transparent;
-  color: #243247;
-  font-size: 14px;
-  cursor: pointer;
-}
-
-.tree-node:hover,
-.tree-node.active {
-  background: #eef6ff;
-  color: #0c7ff2;
-}
-
-.tree-node.muted {
-  color: #7b8798;
-}
-
-.tree-node.dragging {
-  opacity: 0.48;
-}
-
-.tree-node.drop-inside {
-  background: #eaf3ff;
-  box-shadow: inset 0 0 0 1px rgba(37, 99, 235, 0.22);
-}
-
-.tree-node.drop-before::before,
-.tree-node.drop-after::after {
-  content: '';
-  position: absolute;
-  left: calc(8px + var(--tree-indent, 0px));
-  right: 10px;
-  height: 2px;
-  border-radius: 999px;
-  background: #2563eb;
-}
-
-.tree-node.drop-before::before {
-  top: -3px;
-}
-
-.tree-node.drop-after::after {
-  bottom: -3px;
-}
-
-.tree-drag-handle,
-.tree-drag-placeholder {
-  display: inline-grid;
-  place-items: center;
-  width: 20px;
-  height: 28px;
-  color: #9aa8ba;
-}
-
-.tree-drag-handle {
-  border-radius: 6px;
-  cursor: grab;
-}
-
-.tree-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tree-node em {
-  min-width: 28px;
-  border-radius: 999px;
-  padding: 3px 8px;
-  background: #f1f5f9;
-  color: #4f6279;
-  font-size: 12px;
-  font-style: normal;
-  text-align: center;
-}
-
-.tree-icon,
-.category-folder {
-  position: relative;
-  width: 16px;
-  height: 13px;
-  border: 1.6px solid currentColor;
-  border-radius: 3px;
-}
-
-.tree-icon::before,
-.category-folder::before {
-  content: '';
-  position: absolute;
-  top: -4px;
-  left: 1px;
-  width: 8px;
-  height: 5px;
-  border: 1.6px solid currentColor;
-  border-bottom: 0;
-  border-radius: 3px 3px 0 0;
-  background: inherit;
-}
-
-.tree-line {
-  position: absolute;
-  top: -8px;
-  bottom: 18px;
-  left: calc(18px + var(--tree-indent, 0px));
-  width: 1px;
-  background: #dbe3ee;
-}
-
-.tree-node.root .tree-line,
-.tree-node:first-child .tree-line {
-  display: none;
-}
-
-.tree-hint {
-  border-top: 1px solid #eef2f7;
-  padding: 14px 16px;
-  color: #94a3b8;
-  font-size: 12px;
-  text-align: center;
-}
-
-.category-stats {
-  grid-template-columns: repeat(2, minmax(220px, 1fr));
-  gap: 12px;
-  padding: 0 20px 20px;
-}
-
-.category-table {
-  width: 100%;
-  min-width: 860px;
-  border-collapse: separate;
-  border-spacing: 0;
-  border: 1px solid #e5ebf3;
-  border-radius: 8px;
-  background: #fff;
-}
-
-.category-table th,
-.category-table td {
-  border-bottom: 1px solid #edf2f7;
-  padding: 0 16px;
-  text-align: left;
-}
-
-.category-table th {
-  height: 46px;
-  background: #fbfcfe;
-  color: #64748b;
-  font-size: 12px;
-}
-
-.category-table td {
-  height: 52px;
-  color: #26364c;
-  font-size: 13px;
-}
-
-.table-wrap {
-  overflow-x: auto;
-}
-
-.category-name-cell {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: #0c7ff2;
-}
-
-.category-name-cell strong,
-.category-name-cell small {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.category-name-cell strong {
-  color: #27364d;
-}
-
-.category-name-cell small {
-  margin-top: 2px;
-  color: #64748b;
-  font-size: 12px;
-}
-
-.table-icon-button {
-  width: 30px;
-  height: 30px;
-}
-
-.table-icon-button.danger {
-  color: #ef4444;
-}
-
-.actions-col {
-  width: 150px;
-  text-align: right !important;
-}
-
-.actions-col :deep(.space) {
-  justify-content: flex-end;
-}
-
-.category-pagination {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 18px;
-  width: 100%;
-  padding: 14px 18px;
-  color: #64748b;
-  font-size: 13px;
-}
-
-.modal-description {
-  margin: 0 0 16px;
-  color: #6d7a8c;
-  font-size: 13px;
-}
-
-.category-form-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.category-form-grid label {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  color: #374151;
-  font-size: 13px;
-}
-
-.category-form-full {
-  grid-column: 1 / -1;
-}
-
-.field,
-.textarea {
-  width: 100%;
-  border: 1px solid #dbe3ef;
-  border-radius: 8px;
-  background: #fff;
-  color: #111827;
-  font-size: 14px;
-}
-
-.field {
-  height: 40px;
-  padding: 0 12px;
-}
-
-.textarea {
-  min-height: 104px;
-  padding: 10px 11px;
-  resize: vertical;
-}
-
-.switch-field {
-  flex-direction: row !important;
-  align-items: center;
-  justify-content: center;
-}
-
-.spinning {
-  animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (max-width: 1100px) {
+@layer halo-plugins.software {
   .category-main-grid {
-    grid-template-columns: 1fr;
+    display: grid;
+    grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+    gap: 22px;
   }
 
-  .category-form-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 720px) {
-  .category-form-grid,
-  .category-stats {
-    grid-template-columns: 1fr;
+  .category-content {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    min-width: 0;
   }
 
   .category-panel-heading,
-  .category-table-heading,
-  .category-pagination {
-    align-items: stretch;
+  .category-table-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 18px 20px;
+  }
+
+  .category-panel-heading {
+    border-bottom: 1px solid var(--ui-color-border);
+  }
+
+  .category-table-heading {
+    padding-bottom: 12px;
+  }
+
+  .category-table-heading strong,
+  .panel-title strong {
+    color: var(--ui-color-foreground);
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  .category-table-heading span {
+    color: var(--ui-color-foreground-muted);
+    font-size: 12px;
+  }
+
+  .panel-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .panel-title svg {
+    width: 18px;
+    height: 18px;
+    color: var(--ui-color-foreground-secondary);
+  }
+
+  .tree-add,
+  .table-icon-button {
+    display: inline-grid;
+    place-items: center;
+    border: 0;
+    border-radius: var(--ui-radius-lg);
+    background: transparent;
+    color: var(--ui-color-foreground-secondary);
+    cursor: pointer;
+  }
+
+  .tree-add {
+    width: 30px;
+    height: 30px;
+  }
+
+  .tree-add:hover,
+  .table-icon-button:hover {
+    background: var(--ui-color-primary-soft);
+    color: var(--ui-color-primary-strong);
+  }
+
+  .category-tree {
+    display: flex;
     flex-direction: column;
+    gap: 4px;
+    padding: 12px 14px 16px;
+  }
+
+  .tree-node {
+    position: relative;
+    display: grid;
+    grid-template-columns: 20px auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    border: 0;
+    border-radius: var(--ui-radius-lg);
+    padding: 0 10px 0 calc(8px + var(--tree-indent, 0px));
+    background: transparent;
+    color: var(--ui-color-foreground);
+    font-size: 14px;
+    cursor: pointer;
+  }
+
+  .tree-node:hover,
+  .tree-node.active {
+    background: var(--ui-color-primary-soft);
+    color: var(--ui-color-primary-strong);
+  }
+
+  .tree-node.muted {
+    color: var(--ui-color-foreground-muted);
+  }
+
+  .tree-node.dragging {
+    opacity: 0.48;
+  }
+
+  .tree-node.drop-inside {
+    background: var(--ui-color-primary-soft);
+    box-shadow: inset 0 0 0 1px var(--ui-color-primary-soft);
+  }
+
+  .tree-node.drop-before::before,
+  .tree-node.drop-after::after {
+    content: '';
+    position: absolute;
+    left: calc(8px + var(--tree-indent, 0px));
+    right: 10px;
+    height: 2px;
+    border-radius: 999px;
+    background: var(--ui-color-primary);
+  }
+
+  .tree-node.drop-before::before {
+    top: -3px;
+  }
+
+  .tree-node.drop-after::after {
+    bottom: -3px;
+  }
+
+  .tree-drag-handle,
+  .tree-drag-placeholder {
+    display: inline-grid;
+    place-items: center;
+    width: 20px;
+    height: 28px;
+    color: var(--ui-color-foreground-subtle);
+  }
+
+  .tree-drag-handle {
+    border-radius: var(--ui-radius-md);
+    cursor: grab;
+  }
+
+  .tree-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tree-node em {
+    min-width: 28px;
+    border-radius: 999px;
+    padding: 3px 8px;
+    background: var(--ui-color-surface-muted);
+    color: var(--ui-color-foreground-secondary);
+    font-size: 12px;
+    font-style: normal;
+    text-align: center;
+  }
+
+  .tree-icon,
+  .category-folder {
+    position: relative;
+    width: 16px;
+    height: 13px;
+    border: 1.6px solid currentColor;
+    border-radius: var(--ui-radius-xs);
+  }
+
+  .tree-icon::before,
+  .category-folder::before {
+    content: '';
+    position: absolute;
+    top: -4px;
+    left: 1px;
+    width: 8px;
+    height: 5px;
+    border: 1.6px solid currentColor;
+    border-bottom: 0;
+    border-radius: 3px 3px 0 0;
+    background: inherit;
+  }
+
+  .tree-line {
+    position: absolute;
+    top: -8px;
+    bottom: 18px;
+    left: calc(18px + var(--tree-indent, 0px));
+    width: 1px;
+    background: var(--ui-color-input);
+  }
+
+  .tree-node.root .tree-line,
+  .tree-node:first-child .tree-line {
+    display: none;
+  }
+
+  .tree-hint {
+    border-top: 1px solid var(--ui-color-border);
+    padding: 14px 16px;
+    color: var(--ui-color-foreground-subtle);
+    font-size: 12px;
+    text-align: center;
+  }
+
+  .category-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    padding: 0 20px 20px;
+  }
+
+  .category-name-cell {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--ui-color-primary-strong);
+  }
+
+  .category-name-cell strong,
+  .category-name-cell small {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .category-name-cell strong {
+    color: var(--ui-color-foreground);
+  }
+
+  .category-name-cell small {
+    margin-top: 2px;
+    color: var(--ui-color-foreground-muted);
+    font-size: 12px;
+  }
+
+  .table-icon-button {
+    width: 30px;
+    height: 30px;
+  }
+
+  .table-icon-button.danger {
+    color: var(--ui-color-danger-strong);
+  }
+
+  .actions-col {
+    display: flex;
+    justify-content: flex-end;
+    white-space: nowrap;
+  }
+
+  .category-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 18px;
+    width: 100%;
+    color: var(--ui-color-foreground-muted);
+    font-size: 13px;
+  }
+
+  .modal-description {
+    margin: 0 0 16px;
+    color: var(--ui-color-foreground-muted);
+    font-size: 13px;
+  }
+
+  .category-form-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .category-form-grid label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    color: var(--ui-color-foreground-secondary);
+    font-size: 13px;
+  }
+
+  .category-form-full {
+    grid-column: 1 / -1;
+  }
+
+  .switch-field {
+    align-items: center;
+    justify-content: center;
+  }
+
+  @media (max-width: 1100px) {
+    .category-main-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .category-form-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 720px) {
+    .category-form-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .category-stats {
+      padding: 0 12px 12px;
+    }
+    .category-table-heading,
+    .category-pagination {
+      align-items: stretch;
+      flex-direction: column;
+    }
   }
 }
 </style>

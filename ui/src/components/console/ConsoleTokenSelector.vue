@@ -166,7 +166,11 @@ watch(
     <div class="token-control" role="combobox" :aria-expanded="opened" @click="focusInput">
       <span v-for="option in selectedOptions" :key="option.value" class="selected-token">
         {{ option.label }}
-        <button type="button" :aria-label="`移除 ${option.label}`" @click.stop="removeValue(option.value)">
+        <button
+          type="button"
+          :aria-label="`移除 ${option.label}`"
+          @click.stop="removeValue(option.value)"
+        >
           <IconClose />
         </button>
       </span>
@@ -210,9 +214,7 @@ watch(
         </span>
       </button>
 
-      <div v-if="loading" class="token-empty">
-        正在搜索...
-      </div>
+      <div v-if="loading" class="token-empty">正在搜索...</div>
 
       <div v-else-if="!availableOptions.length && !canCreate" class="token-empty">
         {{ emptyText }}
@@ -222,191 +224,193 @@ watch(
 </template>
 
 <style scoped lang="scss">
-.console-token-selector {
-  position: relative;
-  min-width: 0;
-}
+@layer halo-plugins.software {
+  .console-token-selector {
+    position: relative;
+    min-width: 0;
+  }
 
-.token-control {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  min-height: 38px;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-  padding: 4px 7px;
-  background: #fff;
-  cursor: text;
-  transition:
-    border-color 0.15s ease,
-    box-shadow 0.15s ease;
-}
+  .token-control {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-height: var(--ui-control-height-md);
+    border: 1px solid var(--ui-color-input);
+    border-radius: var(--ui-radius-md);
+    padding: 4px 7px;
+    background: var(--ui-color-surface);
+    cursor: text;
+    transition:
+      border-color 0.15s ease,
+      box-shadow 0.15s ease;
+  }
 
-.console-token-selector.opened .token-control {
-  border-color: #60a5fa;
-  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.16);
-}
+  .console-token-selector.opened .token-control {
+    border-color: var(--ui-color-ring);
+    box-shadow: 0 0 0 var(--ui-focus-ring-width) var(--ui-color-primary-soft);
+  }
 
-.console-token-selector.disabled .token-control {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
+  .console-token-selector.disabled .token-control {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
 
-.selected-token {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  max-width: 100%;
-  min-height: 26px;
-  border: 1px solid #bfdbfe;
-  border-radius: 999px;
-  padding: 0 6px 0 10px;
-  background: #eff6ff;
-  color: #1d4ed8;
-  font-size: 13px;
-  line-height: 1;
-}
+  .selected-token {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    max-width: 100%;
+    min-height: 26px;
+    border: 1px solid color-mix(in srgb, var(--ui-color-primary) 35%, var(--ui-color-border));
+    border-radius: 999px;
+    padding: 0 6px 0 10px;
+    background: var(--ui-color-primary-soft);
+    color: var(--ui-color-primary-strong);
+    font-size: 13px;
+    line-height: 1;
+  }
 
-.selected-token button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  border: 0;
-  border-radius: 999px;
-  padding: 0;
-  background: transparent;
-  color: #64748b;
-  cursor: pointer;
-}
+  .selected-token button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border: 0;
+    border-radius: 999px;
+    padding: 0;
+    background: transparent;
+    color: var(--ui-color-foreground-muted);
+    cursor: pointer;
+  }
 
-.selected-token button:hover {
-  background: rgba(37, 99, 235, 0.1);
-  color: #1d4ed8;
-}
+  .selected-token button:hover {
+    background: var(--ui-color-primary-soft);
+    color: var(--ui-color-primary-strong);
+  }
 
-.selected-token svg {
-  width: 13px;
-  height: 13px;
-}
+  .selected-token svg {
+    width: 13px;
+    height: 13px;
+  }
 
-.token-control input {
-  flex: 1 1 160px;
-  min-width: 120px;
-  height: 26px;
-  border: 0;
-  padding: 0 4px;
-  background: transparent;
-  color: #111827;
-  font-size: 14px;
-  outline: none;
-}
+  .token-control input {
+    flex: 1 1 160px;
+    min-width: 120px;
+    height: 26px;
+    border: 0;
+    padding: 0 4px;
+    background: transparent;
+    color: var(--ui-color-foreground);
+    font-size: 14px;
+    outline: none;
+  }
 
-.token-control input::placeholder {
-  color: #9ca3af;
-}
+  .token-control input::placeholder {
+    color: var(--ui-color-foreground-subtle);
+  }
 
-.token-menu {
-  position: absolute;
-  z-index: 30;
-  top: calc(100% + 6px);
-  right: 0;
-  left: 0;
-  max-height: min(320px, 42vh);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border: 1px solid #dbe3ee;
-  border-radius: 8px;
-  background: #fff;
-  box-shadow: 0 16px 34px rgba(15, 23, 42, 0.14);
-}
+  .token-menu {
+    position: absolute;
+    z-index: 30;
+    top: calc(100% + 6px);
+    right: 0;
+    left: 0;
+    max-height: min(320px, 42vh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--ui-color-input);
+    border-radius: var(--ui-radius-lg);
+    background: var(--ui-color-surface);
+    box-shadow: var(--ui-shadow-lg);
+  }
 
-.token-menu::-webkit-scrollbar {
-  width: 8px;
-}
+  .token-menu::-webkit-scrollbar {
+    width: 8px;
+  }
 
-.token-menu::-webkit-scrollbar-track {
-  background: transparent;
-}
+  .token-menu::-webkit-scrollbar-track {
+    background: transparent;
+  }
 
-.token-menu::-webkit-scrollbar-thumb {
-  border: 2px solid #fff;
-  border-radius: 999px;
-  background: #cbd5e1;
-}
+  .token-menu::-webkit-scrollbar-thumb {
+    border: 2px solid var(--ui-color-surface);
+    border-radius: 999px;
+    background: var(--ui-color-border-strong);
+  }
 
-.token-option {
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr);
-  gap: 9px;
-  align-items: center;
-  width: 100%;
-  border: 0;
-  border-bottom: 1px solid #f1f5f9;
-  padding: 10px 12px;
-  background: #fff;
-  color: #334155;
-  text-align: left;
-  cursor: pointer;
-}
+  .token-option {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr);
+    gap: 9px;
+    align-items: center;
+    width: 100%;
+    border: 0;
+    border-bottom: 1px solid var(--ui-color-surface-muted);
+    padding: 10px 12px;
+    background: var(--ui-color-surface);
+    color: var(--ui-color-foreground-secondary);
+    text-align: left;
+    cursor: pointer;
+  }
 
-.token-option:last-child {
-  border-bottom: 0;
-}
+  .token-option:last-child {
+    border-bottom: 0;
+  }
 
-.token-option:hover {
-  background: #f8fafc;
-}
+  .token-option:hover {
+    background: var(--ui-color-surface-muted);
+  }
 
-.token-option:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
+  .token-option:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
 
-.token-option svg {
-  width: 16px;
-  height: 16px;
-  color: #64748b;
-}
+  .token-option svg {
+    width: 16px;
+    height: 16px;
+    color: var(--ui-color-foreground-muted);
+  }
 
-.token-option span,
-.token-option strong,
-.token-option small {
-  min-width: 0;
-}
+  .token-option span,
+  .token-option strong,
+  .token-option small {
+    min-width: 0;
+  }
 
-.token-option strong,
-.token-option small {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+  .token-option strong,
+  .token-option small {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 
-.token-option strong {
-  color: #111827;
-  font-size: 13px;
-}
+  .token-option strong {
+    color: var(--ui-color-foreground);
+    font-size: 13px;
+  }
 
-.token-option small {
-  margin-top: 2px;
-  color: #64748b;
-  font-size: 12px;
-}
+  .token-option small {
+    margin-top: 2px;
+    color: var(--ui-color-foreground-muted);
+    font-size: 12px;
+  }
 
-.create-option {
-  background: #f8fbff;
-}
+  .create-option {
+    background: var(--ui-color-surface-selected);
+  }
 
-.create-option svg {
-  color: #2563eb;
-}
+  .create-option svg {
+    color: var(--ui-color-primary-strong);
+  }
 
-.token-empty {
-  padding: 12px;
-  color: #64748b;
-  font-size: 13px;
+  .token-empty {
+    padding: 12px;
+    color: var(--ui-color-foreground-muted);
+    font-size: 13px;
+  }
 }
 </style>

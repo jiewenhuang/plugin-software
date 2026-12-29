@@ -7,8 +7,7 @@ import { configDefaults } from 'vitest/config'
 // For more info,
 // please see https://github.com/halo-dev/halo/tree/main/ui/packages/ui-plugin-bundler-kit
 export default viteConfig({
-  // Keep the existing Console bundle and rich-text editor stylesheet integration.
-  format: 'iife',
+  format: 'esm',
   vite: {
     plugins: [Icons({ compiler: 'vue3' })],
     resolve: {

@@ -7,6 +7,7 @@ metadata:
   annotations:
     rbac.authorization.halo.run/module: "软件"
     rbac.authorization.halo.run/display-name: "软件查看"
+    rbac.authorization.halo.run/description: "查看软件、版本、下载源、分类、标签、专题和统计信息。"
     rbac.authorization.halo.run/ui-permissions: '["plugin:software:view"]'
 rules:
   - apiGroups: [ "console.api.software.jiewen.run" ]
@@ -20,8 +21,11 @@ rules:
       - categories
       - tags
       - topics
-      - ai/capabilities
     verbs: [ "get", "list" ]
+  - apiGroups: [ "console.api.software.jiewen.run" ]
+    resources: [ "ai" ]
+    resourceNames: [ "capabilities" ]
+    verbs: [ "get" ]
 ---
 apiVersion: v1alpha1
 kind: Role
@@ -32,6 +36,7 @@ metadata:
   annotations:
     rbac.authorization.halo.run/module: "软件"
     rbac.authorization.halo.run/display-name: "软件管理"
+    rbac.authorization.halo.run/description: "创建、编辑、发布和删除软件，管理版本、下载源、分类、标签和专题，使用 AI 编辑建议。敏感下载配置需单独授权。"
     rbac.authorization.halo.run/dependencies: '["role-template-software-view"]'
     rbac.authorization.halo.run/ui-permissions: '["plugin:software:manage"]'
 rules:
@@ -43,8 +48,11 @@ rules:
       - categories
       - tags
       - topics
-      - ai/apps/suggestions
     verbs: [ "create", "patch", "update", "delete", "deletecollection" ]
+  - apiGroups: [ "console.api.software.jiewen.run" ]
+    resources: [ "ai/suggestions" ]
+    resourceNames: [ "apps" ]
+    verbs: [ "create" ]
 ---
 apiVersion: v1alpha1
 kind: Role
@@ -55,6 +63,7 @@ metadata:
   annotations:
     rbac.authorization.halo.run/module: "软件"
     rbac.authorization.halo.run/display-name: "软件敏感下载配置"
+    rbac.authorization.halo.run/description: "查看和修改下载地址、存储键、提取码及密码引用。请仅授予需要维护下载凭据的人员。"
     rbac.authorization.halo.run/dependencies: '["role-template-software-view"]'
     rbac.authorization.halo.run/ui-permissions: '["plugin:software:secret"]'
 rules:

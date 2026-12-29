@@ -160,10 +160,10 @@ defineExpose({ openCreate, openEdit })
 
 <template>
   <VModal
+    :before-close="() => !saving"
     v-if="visible"
     :title="draft.name ? '编辑下载源' : '添加下载源'"
     :width="820"
-    :body-class="['software-child-resource-modal-body']"
     @close="close"
   >
     <div class="modal-form">
@@ -181,7 +181,7 @@ defineExpose({ openCreate, openEdit })
           <span>资源名称 *</span>
           <input
             v-model.trim="draft.title"
-            class="field"
+            class="software-control"
             name="download-asset-title"
             placeholder="安装包 / 网盘链接"
             autocomplete="off"
@@ -191,7 +191,7 @@ defineExpose({ openCreate, openEdit })
           <span>下载 URL</span>
           <input
             v-model.trim="draft.url"
-            class="field"
+            class="software-control"
             name="download-asset-url"
             placeholder="https://..."
             type="url"
@@ -204,7 +204,7 @@ defineExpose({ openCreate, openEdit })
           <span>Storage Key / 站内路径</span>
           <input
             v-model.trim="draft.storageKey"
-            class="field"
+            class="software-control"
             name="download-asset-storage-key"
             placeholder="/upload/... 或 https://..."
             autocomplete="off"
@@ -215,7 +215,7 @@ defineExpose({ openCreate, openEdit })
           <span>提取码</span>
           <input
             v-model.trim="draft.extractionCode"
-            class="field"
+            class="software-control"
             name="download-asset-extraction-code"
             autocomplete="off"
             :disabled="!secretFieldsEditable"
@@ -225,7 +225,7 @@ defineExpose({ openCreate, openEdit })
           <span>密码 Secret 名称</span>
           <input
             v-model.trim="draft.passwordSecretName"
-            class="field"
+            class="software-control"
             name="download-asset-password-secret"
             autocomplete="off"
             :disabled="!secretFieldsEditable"
@@ -253,7 +253,7 @@ defineExpose({ openCreate, openEdit })
           <span>Region</span>
           <input
             v-model.trim="draft.region"
-            class="field"
+            class="software-control"
             name="download-asset-region"
             placeholder="cn / global"
             autocomplete="off"
@@ -263,7 +263,7 @@ defineExpose({ openCreate, openEdit })
           <span>优先级</span>
           <input
             v-model.number="draft.priority"
-            class="field"
+            class="software-control"
             name="download-asset-priority"
             type="number"
             min="0"
@@ -295,7 +295,7 @@ defineExpose({ openCreate, openEdit })
     </div>
     <template #footer>
       <VSpace>
-        <VButton type="secondary" :loading="saving" @click="save">
+        <VButton color="primary" variant="solid" :loading="saving" @click="save">
           {{ draft.name ? '保存下载源' : '添加下载源' }}
         </VButton>
         <VButton :disabled="saving" @click="close">取消</VButton>
@@ -305,111 +305,72 @@ defineExpose({ openCreate, openEdit })
 </template>
 
 <style scoped lang="scss">
-.modal-form {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
+@layer halo-plugins.software {
+  .modal-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
 
-:global(.software-child-resource-modal-body) {
-  max-height: calc(100vh - 220px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding-right: 18px;
-}
-
-.form-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-}
-
-label {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  color: #374151;
-  font-size: 13px;
-}
-
-.field {
-  width: 100%;
-  height: 34px;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-  padding: 0 10px;
-  background: #fff;
-  color: #111827;
-  font-size: 14px;
-}
-
-.field:focus {
-  border-color: #60a5fa;
-  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.16);
-  outline: none;
-}
-
-.full-span {
-  grid-column: 1 / -1;
-}
-
-.editor-select {
-  min-width: 0;
-}
-
-.editor-select :deep(.console-filter-select) {
-  height: 34px;
-  border-color: #d1d5db;
-  border-radius: 6px;
-  color: #111827;
-  font-size: 14px;
-  font-weight: 400;
-}
-
-.switch-card {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 10px;
-  border: 1px solid #dbe3ee;
-  border-radius: 8px;
-  padding: 12px;
-  background: #fff;
-}
-
-.switch-card.active {
-  border-color: #bfdbfe;
-  background: #eff6ff;
-}
-
-.switch-card :deep(.switch-inner) {
-  background: #cbd5e1 !important;
-}
-
-.switch-card.active :deep(.switch-inner) {
-  background: #2563eb !important;
-}
-
-.switch-card strong,
-.switch-card small {
-  display: block;
-}
-
-.switch-card strong {
-  color: #111827;
-  font-size: 13px;
-}
-
-.switch-card small {
-  margin-top: 2px;
-  color: #64748b;
-  font-size: 12px;
-}
-
-@media (max-width: 720px) {
   .form-grid {
-    grid-template-columns: 1fr;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    color: var(--ui-color-foreground-secondary);
+    font-size: 13px;
+  }
+
+  .full-span {
+    grid-column: 1 / -1;
+  }
+
+  .editor-select {
+    min-width: 0;
+  }
+
+  .switch-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+    border: 1px solid var(--ui-color-input);
+    border-radius: var(--ui-radius-lg);
+    padding: 12px;
+    background: var(--ui-color-surface);
+  }
+
+  .switch-card.active {
+    border-color: color-mix(in srgb, var(--ui-color-primary) 35%, var(--ui-color-border));
+    background: var(--ui-color-primary-soft);
+  }
+
+  .switch-card strong,
+  .switch-card small {
+    display: block;
+  }
+
+  .switch-card strong {
+    color: var(--ui-color-foreground);
+    font-size: 13px;
+  }
+
+  .switch-card small {
+    margin-top: 2px;
+    color: var(--ui-color-foreground-muted);
+    font-size: 12px;
+  }
+
+  @media (max-width: 720px) {
+    .form-grid {
+      grid-template-columns: 1fr;
+    }
   }
 }
 </style>

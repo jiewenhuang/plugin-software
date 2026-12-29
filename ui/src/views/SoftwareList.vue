@@ -10,21 +10,24 @@ import {
   IconGrid,
   IconListSettings,
   IconMore,
-  IconRefreshLine,
   IconRiPencilFill,
-  IconSearch,
   Toast,
   VButton,
   VDropdown,
   VDropdownItem,
   VEmpty,
-  VLoading,
+  VSkeleton,
+  VTable,
+  type TableColumn,
   VPageHeader,
+  VPageShell,
   VPagination,
   VSpace,
   VStatusDot,
   VTag,
 } from '@halo-dev/components'
+import { utils } from '@halo-dev/ui-shared'
+import ConsoleToolbar from '@/components/console/ConsoleToolbar.vue'
 import { RouterLink } from 'vue-router'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
@@ -40,13 +43,12 @@ import {
   type SoftwareOptions,
   type SoftwareTag,
 } from '@/api/software'
-import ConsoleFilterSelect, { type FilterSelectOption } from '@/components/ConsoleFilterSelect.vue'
-import ConsoleIconButton from '@/components/console/ConsoleIconButton.vue'
+import ConsoleListFilter from '@/components/console/ConsoleListFilter.vue'
+import type { FilterSelectOption } from '@/components/ConsoleFilterSelect.vue'
 import ConsolePageScaffold from '@/components/console/ConsolePageScaffold.vue'
 import ConsoleStatCard from '@/components/console/ConsoleStatCard.vue'
 import ConsoleStatsGrid from '@/components/console/ConsoleStatsGrid.vue'
 import ConsoleTableCard from '@/components/console/ConsoleTableCard.vue'
-import ConsoleTextButton from '@/components/console/ConsoleTextButton.vue'
 import {
   defaultSoftwareOptions,
   ensureCurrentOption,
@@ -68,6 +70,7 @@ import {
   softwareStatus,
 } from './software-list-console'
 
+const canManage = computed(() => utils.permission.has(['plugin:software:manage']))
 const initialQueryState = parseSoftwareListQuery(window.location.search)
 const page = ref(initialQueryState.page)
 const size = ref(initialQueryState.size)
@@ -99,14 +102,14 @@ let fetchAppsTimer: number | undefined
 let pendingFetchDelay: number | undefined
 
 const platformFilterOptions = computed<FilterSelectOption[]>(() => [
-  { label: '平台：全部', value: '' },
+  { label: '全部', value: '' },
   ...Array.from(new Set(appStats.value.platforms.flatMap((item) => splitOptionText(item)))).reduce(
     (options, item) => ensureCurrentOption(options, item),
     toFilterOptions(softwareOptions.value.platforms),
   ),
 ])
 const publishedOptions: FilterSelectOption[] = [
-  { label: '状态：全部', value: '' },
+  { label: '全部', value: '' },
   { label: '已发布', value: 'true' },
   { label: '草稿', value: 'false' },
 ]
@@ -116,7 +119,7 @@ const hasFilters = computed(() =>
 )
 const stats = computed(() => appStats.value)
 const categoryOptions = computed<FilterSelectOption[]>(() => [
-  { label: '分类：全部', value: '' },
+  { label: '全部', value: '' },
   ...categories.value.map((item) => ({
     label: item.spec.displayName || item.metadata?.name || '未命名分类',
     value: item.metadata?.name || '',
@@ -125,14 +128,6 @@ const categoryOptions = computed<FilterSelectOption[]>(() => [
 ])
 const tagLookupItems = computed(() => Object.values(tagLookup.value))
 const selectableNames = computed(() => apps.value.map(appName).filter(Boolean))
-const selectedVisibleCount = computed(
-  () => selectableNames.value.filter((name) => selectedNames.value.includes(name)).length,
-)
-const allVisibleSelected = computed(
-  () =>
-    Boolean(selectableNames.value.length) &&
-    selectableNames.value.every((name) => selectedNames.value.includes(name)),
-)
 const selectedVisibleApps = computed(() =>
   apps.value.filter((app) => selectedNames.value.includes(appName(app))),
 )
@@ -310,15 +305,6 @@ function resetFilters() {
   page.value = 1
 }
 
-function toggleAllVisible(event: Event) {
-  const checked = (event.target as HTMLInputElement).checked
-  if (checked) {
-    selectedNames.value = Array.from(new Set([...selectedNames.value, ...selectableNames.value]))
-    return
-  }
-  selectedNames.value = selectedNames.value.filter((name) => !selectableNames.value.includes(name))
-}
-
 function clearSelection() {
   selectedNames.value = []
 }
@@ -395,750 +381,544 @@ onBeforeUnmount(() => {
     window.clearTimeout(fetchAppsTimer)
   }
 })
+
+const columns = [
+  { id: 'select', header: '', meta: { width: 44, align: 'center' } },
+  { id: 'app', header: '软件名称' },
+  { id: 'taxonomy', header: '分类与标签' },
+  { id: 'platform', header: '平台' },
+  { id: 'status', header: '状态', meta: { minWidth: 100 } },
+  { id: 'downloads', header: '下载量', meta: { align: 'right', minWidth: 90 } },
+  { id: 'updated', header: '更新时间', meta: { minWidth: 126 } },
+  { id: 'actions', header: '操作', meta: { align: 'right', minWidth: 120 } },
+] satisfies TableColumn<(typeof apps.value)[number]>[]
 </script>
 
 <template>
-  <VPageHeader title="软件管理">
-    <template #actions>
-      <VSpace>
-        <VButton
-          v-permission="['plugin:software:manage']"
-          class="software-primary-action"
-          type="secondary"
-          :route="editorRoute()"
-        >
-          <template #icon>
-            <IconAddCircle />
-          </template>
-          新建软件
-        </VButton>
-        <VButton :route="{ name: 'SoftwareCategories' }">
-          <template #icon>
-            <IconListSettings />
-          </template>
-          分类管理
-        </VButton>
-      </VSpace>
+  <VPageShell>
+    <template #header>
+      <VPageHeader title="软件管理">
+        <template #actions>
+          <VSpace>
+            <VButton
+              v-if="canManage"
+              class="software-primary-action"
+              color="primary"
+              variant="solid"
+              :route="editorRoute()"
+            >
+              <template #icon>
+                <IconAddCircle />
+              </template>
+              新建软件
+            </VButton>
+            <VButton v-if="canManage" :route="{ name: 'SoftwareCategories' }">
+              <template #icon>
+                <IconListSettings />
+              </template>
+              分类管理
+            </VButton>
+          </VSpace>
+        </template>
+      </VPageHeader>
     </template>
-  </VPageHeader>
 
-  <ConsolePageScaffold class="software-console">
-    <ConsoleStatsGrid :class="{ 'is-loading': statsLoading }">
-      <ConsoleStatCard tone="blue" label="软件总数" :value="formatDownloadCount(stats.total)">
-        <template #icon>
-          <IconGrid />
-        </template>
-      </ConsoleStatCard>
-      <ConsoleStatCard tone="green" label="已发布" :value="formatDownloadCount(stats.published)">
-        <template #icon>
-          <IconCheckboxCircle />
-        </template>
-      </ConsoleStatCard>
-      <ConsoleStatCard tone="amber" label="草稿" :value="formatDownloadCount(stats.drafts)">
-        <template #icon>
-          <IconClipboardLine />
-        </template>
-      </ConsoleStatCard>
-      <ConsoleStatCard tone="violet" label="下载量" :value="formatDownloadCount(stats.downloads)">
-        <template #icon>
-          <IconArrowDownCircleLine />
-        </template>
-      </ConsoleStatCard>
-    </ConsoleStatsGrid>
+    <ConsolePageScaffold class="software-console">
+      <ConsoleStatsGrid :class="{ 'is-loading': statsLoading }">
+        <ConsoleStatCard tone="blue" label="软件总数" :value="formatDownloadCount(stats.total)">
+          <template #icon>
+            <IconGrid />
+          </template>
+        </ConsoleStatCard>
+        <ConsoleStatCard tone="green" label="已发布" :value="formatDownloadCount(stats.published)">
+          <template #icon>
+            <IconCheckboxCircle />
+          </template>
+        </ConsoleStatCard>
+        <ConsoleStatCard tone="amber" label="草稿" :value="formatDownloadCount(stats.drafts)">
+          <template #icon>
+            <IconClipboardLine />
+          </template>
+        </ConsoleStatCard>
+        <ConsoleStatCard tone="violet" label="下载量" :value="formatDownloadCount(stats.downloads)">
+          <template #icon>
+            <IconArrowDownCircleLine />
+          </template>
+        </ConsoleStatCard>
+      </ConsoleStatsGrid>
 
-    <ConsoleTableCard>
-      <div class="list-region">
-        <div class="list-headbar" :class="{ 'has-selection': selectedVisibleCount }">
-          <div class="list-headbar-main">
-            <label class="list-select-all">
-              <input
-                :checked="allVisibleSelected"
-                :disabled="loading || !selectableNames.length"
-                type="checkbox"
-                aria-label="选择当前页软件"
-                @change="toggleAllVisible"
-              />
-            </label>
-            <template v-if="selectedVisibleCount">
-              <span class="selection-summary">已选 {{ selectedVisibleCount }} 项</span>
-              <span class="list-headbar-meta">
-                本页 {{ formatDownloadCount(apps.length) }} 个
-                <template v-if="total !== apps.length"
-                  >/ 共 {{ formatDownloadCount(total) }} 个</template
-                >
-              </span>
-            </template>
-            <template v-else>
-              <span class="sr-only">软件筛选</span>
-              <label class="search-control">
-                <IconSearch />
-                <input
-                  v-model.trim="keyword"
-                  :placeholder="appSearchPlaceholder()"
-                  name="software-keyword"
-                  type="search"
-                  autocomplete="off"
-                  aria-label="搜索软件"
-                />
-              </label>
-            </template>
-          </div>
-          <div class="list-headbar-actions">
-            <template v-if="selectedVisibleCount">
-              <ConsoleTextButton :disabled="bulkDeleting" @click="clearSelection">
-                取消选择
-              </ConsoleTextButton>
-              <ConsoleTextButton danger :disabled="bulkDeleting" @click="confirmBatchDelete">
-                批量删除
-              </ConsoleTextButton>
-            </template>
-            <template v-else>
-              <ConsoleFilterSelect
-                v-model="published"
-                class="software-select status-select"
-                :options="publishedOptions"
-                aria-label="筛选状态"
-              />
-              <ConsoleFilterSelect
-                v-model="category"
-                class="software-select category-select"
-                :options="categoryOptions"
-                :disabled="categoriesLoading"
-                aria-label="筛选分类"
-              />
-              <ConsoleFilterSelect
-                v-model="platform"
-                class="software-select platform-select"
-                :options="platformFilterOptions"
-                aria-label="筛选平台"
-              />
-              <ConsoleTextButton v-if="hasFilters" @click="resetFilters"> 重置 </ConsoleTextButton>
-              <ConsoleIconButton title="刷新" @click="fetchApps">
-                <IconRefreshLine :class="{ spinning: loading }" />
-              </ConsoleIconButton>
-            </template>
-          </div>
-        </div>
-
-        <VLoading v-if="loading" />
+      <ConsoleTableCard>
+        <template #toolbar>
+          <ConsoleToolbar
+            v-model="keyword"
+            label="软件"
+            name="software-keyword"
+            :placeholder="appSearchPlaceholder()"
+            :loading="loading"
+            v-model:selection="selectedNames"
+            :selectable-names="canManage ? selectableNames : undefined"
+            @delete="confirmBatchDelete"
+            :deleting="bulkDeleting"
+            @reset="resetFilters"
+            @refresh="fetchApps"
+          >
+            <ConsoleListFilter label="状态" v-model="published" :options="publishedOptions" />
+            <ConsoleListFilter
+              label="分类"
+              v-model="category"
+              :options="categoryOptions"
+              :disabled="categoriesLoading"
+            />
+            <ConsoleListFilter label="平台" v-model="platform" :options="platformFilterOptions" />
+          </ConsoleToolbar>
+        </template>
+        <VSkeleton v-if="loading" width="100%" :height="128" />
         <VEmpty
           v-else-if="!apps.length"
-          title="暂无软件"
-          message="新建软件后，可以在这里维护版本、下载资源和公开状态。"
+          :title="hasFilters ? '没有匹配的软件' : '暂无软件'"
+          :message="
+            hasFilters ? '请尝试其他关键词或清除筛选条件。' : '这里显示软件、版本和公开状态。'
+          "
         >
           <template #actions>
-            <VButton type="secondary" :route="editorRoute()">新建软件</VButton>
+            <VButton v-if="hasFilters" @click="resetFilters">重置筛选</VButton>
+            <VButton v-else-if="canManage" color="primary" variant="solid" :route="editorRoute()"
+              >新建软件</VButton
+            >
           </template>
         </VEmpty>
 
-        <div v-else class="table-wrap">
-          <table class="software-table">
-            <tbody>
-              <tr v-for="app in apps" :key="app.metadata?.name">
-                <td class="check-col">
-                  <input
-                    v-model="selectedNames"
-                    :value="appName(app)"
-                    :disabled="!appName(app)"
-                    type="checkbox"
-                    :aria-label="`选择 ${app.spec.displayName}`"
-                  />
-                </td>
-                <td>
-                  <div class="app-cell">
-                    <div class="app-icon">
-                      <img
-                        v-if="app.spec.icon"
-                        :src="app.spec.icon"
-                        :alt="app.spec.displayName"
-                        width="44"
-                        height="44"
-                        loading="lazy"
-                        decoding="async"
-                      />
-                      <span v-else>{{ appIconText(app) }}</span>
-                    </div>
-                    <div class="app-meta">
-                      <div class="app-name-line">
-                        <strong>{{ app.spec.displayName }}</strong>
-                        <VTag v-if="app.spec.featured" theme="primary">精选</VTag>
-                        <span class="version-chip">{{ latestVersionText(app) }}</span>
-                      </div>
-                      <div class="app-subtitle">{{ appSubtitle(app) }}</div>
-                      <code>/soft/{{ app.spec.slug || 'unset' }}</code>
-                    </div>
-                  </div>
-                </td>
-                <td>
-                  <div class="category-cell">
-                    <span class="category-pill">{{ appCategoryLabel(app) }}</span>
-                    <div v-if="rowTags(app).length" class="mini-tags">
-                      <span v-for="tag in rowTags(app)" :key="tag.name" :title="tag.title">
-                        #{{ tag.label }}
-                      </span>
-                      <span v-if="rowHiddenTagCount(app)" class="mini-tag-more">
-                        +{{ rowHiddenTagCount(app) }}
-                      </span>
-                    </div>
-                  </div>
-                </td>
-                <td>
-                  <div class="platform-cell">
-                    <span
-                      v-for="token in platformTokens(app.spec.platforms ?? app.spec.platform, softwareOptions.platforms)"
-                      :key="`${app.metadata?.name}-${token.label}`"
-                      class="platform-token"
-                      :class="token.className"
-                      :title="token.label"
+        <VTable
+          v-else
+          :data="apps"
+          :columns="columns"
+          :row-key="appName"
+          :column-visibility="{ select: canManage }"
+        >
+          <template #cell-select="{ original: app }">
+            <input
+              v-model="selectedNames"
+              :value="appName(app)"
+              :disabled="!appName(app)"
+              type="checkbox"
+              :aria-label="`选择 ${app.spec.displayName}`"
+            />
+          </template>
+          <template #cell-app="{ original: app }">
+            <div class="app-cell">
+              <div class="app-icon">
+                <img
+                  v-if="app.spec.icon"
+                  :src="app.spec.icon"
+                  :alt="app.spec.displayName"
+                  width="44"
+                  height="44"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span v-else>{{ appIconText(app) }}</span>
+              </div>
+              <div class="app-meta">
+                <div class="app-name-line">
+                  <RouterLink
+                    v-if="canManage"
+                    class="app-title"
+                    :to="editorRoute(appName(app))"
+                    :title="app.spec.displayName"
+                    >{{ app.spec.displayName }}</RouterLink
+                  >
+                  <strong v-else class="app-title">{{ app.spec.displayName }}</strong>
+                  <VTag v-if="app.spec.featured" color="primary" variant="soft" size="sm"
+                    >精选</VTag
+                  >
+                  <span class="version-chip">{{ latestVersionText(app) }}</span>
+                </div>
+                <div class="app-subtitle">{{ appSubtitle(app) }}</div>
+                <code>/soft/{{ app.spec.slug || 'unset' }}</code>
+              </div>
+            </div>
+          </template>
+          <template #cell-taxonomy="{ original: app }">
+            <div class="category-cell">
+              <span class="category-pill">{{ appCategoryLabel(app) }}</span>
+              <div v-if="rowTags(app).length" class="mini-tags">
+                <span v-for="tag in rowTags(app)" :key="tag.name" :title="tag.title">
+                  #{{ tag.label }}
+                </span>
+                <span v-if="rowHiddenTagCount(app)" class="mini-tag-more">
+                  +{{ rowHiddenTagCount(app) }}
+                </span>
+              </div>
+            </div>
+          </template>
+          <template #cell-platform="{ original: app }">
+            <div class="platform-cell">
+              <span
+                v-for="token in platformTokens(
+                  app.spec.platforms ?? app.spec.platform,
+                  softwareOptions.platforms,
+                )"
+                :key="`${app.metadata?.name}-${token.label}`"
+                class="platform-token"
+                :class="token.className"
+                :title="token.label"
+              >
+                {{ token.shortLabel }}
+              </span>
+            </div>
+          </template>
+          <template #cell-status="{ original: app }">
+            <div class="status-cell" :class="softwareStatus(app).className">
+              <VStatusDot :color="softwareStatus(app).color" :text="softwareStatus(app).text" />
+              <VTag v-if="app.spec.recommended" color="info" variant="soft" size="sm">推荐</VTag>
+            </div>
+          </template>
+          <template #cell-downloads="{ original: app }">
+            {{ formatDownloadCount(app.status?.downloadCount) }}
+          </template>
+          <template #cell-updated="{ original: app }">{{ rowUpdatedAt(app) }}</template>
+          <template #cell-actions="{ original: app }">
+            <div class="actions-col" @click.stop>
+              <div class="row-actions">
+                <RouterLink
+                  v-if="canManage"
+                  class="row-action"
+                  :to="editorRoute(app.metadata?.name)"
+                  title="编辑"
+                  aria-label="编辑"
+                >
+                  <IconRiPencilFill />
+                </RouterLink>
+                <button
+                  class="row-action"
+                  type="button"
+                  title="查看公开页"
+                  aria-label="查看公开页"
+                  :disabled="!app.spec.slug"
+                  @click="openPublicPage(app)"
+                >
+                  <IconEye />
+                </button>
+                <VDropdown v-if="canManage" placement="bottom-end">
+                  <button
+                    class="row-action"
+                    type="button"
+                    title="更多操作"
+                    aria-label="更多操作"
+                    :disabled="deletingName === app.metadata?.name"
+                  >
+                    <IconMore />
+                  </button>
+                  <template #popper>
+                    <VDropdownItem
+                      type="danger"
+                      :disabled="deletingName === app.metadata?.name"
+                      @click="confirmDelete(app)"
                     >
-                      {{ token.shortLabel }}
-                    </span>
-                  </div>
-                </td>
-                <td>
-                  <div class="status-cell" :class="softwareStatus(app).className">
-                    <VStatusDot
-                      :state="softwareStatus(app).state"
-                      :text="softwareStatus(app).text"
-                    />
-                    <VTag v-if="app.spec.recommended" theme="secondary">推荐</VTag>
-                  </div>
-                </td>
-                <td class="number-cell">
-                  {{ formatDownloadCount(app.status?.downloadCount) }}
-                </td>
-                <td class="date-cell">{{ rowUpdatedAt(app) }}</td>
-                <td class="actions-col">
-                  <div class="row-actions">
-                    <RouterLink
-                      class="row-action"
-                      :to="editorRoute(app.metadata?.name)"
-                      title="编辑"
-                      aria-label="编辑"
-                    >
-                      <IconRiPencilFill />
-                    </RouterLink>
-                    <button
-                      class="row-action"
-                      type="button"
-                      title="查看公开页"
-                      aria-label="查看公开页"
-                      :disabled="!app.spec.slug"
-                      @click="openPublicPage(app)"
-                    >
-                      <IconEye />
-                    </button>
-                    <VDropdown v-permission="['plugin:software:manage']" placement="bottom-end">
-                      <button
-                        class="row-action"
-                        type="button"
-                        title="更多操作"
-                        aria-label="更多操作"
-                        :disabled="deletingName === app.metadata?.name"
-                      >
-                        <IconMore />
-                      </button>
-                      <template #popper>
-                        <VDropdownItem
-                          type="danger"
-                          :disabled="deletingName === app.metadata?.name"
-                          @click="confirmDelete(app)"
-                        >
-                          <template #prefix-icon>
-                            <IconDeleteBin />
-                          </template>
-                          删除软件
-                        </VDropdownItem>
+                      <template #prefix-icon>
+                        <IconDeleteBin />
                       </template>
-                    </VDropdown>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
+                      删除软件
+                    </VDropdownItem>
+                  </template>
+                </VDropdown>
+              </div>
+            </div>
+          </template>
+        </VTable>
 
-      <template #footer>
-        <div class="pagination-footer">
-          <span>共 {{ formatDownloadCount(total) }} 个软件</span>
-          <VPagination
-            v-model:page="page"
-            v-model:size="size"
-            :total="total"
-            :size-options="[20, 50, 100]"
-          />
-        </div>
-      </template>
-    </ConsoleTableCard>
-  </ConsolePageScaffold>
+        <template #footer>
+          <div class="pagination-footer">
+            <span>共 {{ formatDownloadCount(total) }} 个软件</span>
+            <VPagination
+              :show-total="false"
+              v-model:page="page"
+              v-model:size="size"
+              :total="total"
+              :size-options="[20, 50, 100]"
+            />
+          </div>
+        </template>
+      </ConsoleTableCard>
+    </ConsolePageScaffold>
+  </VPageShell>
 </template>
 
 <style scoped lang="scss">
-.software-console :deep(.console-stats-grid.is-loading) {
-  opacity: 0.72;
-}
-
-.software-console :deep(.console-table-card-body) {
-  padding: 0;
-}
-
-.search-control {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  width: min(292px, 100%);
-  min-width: 250px;
-  height: 42px;
-  border: 1px solid #dbe3ee;
-  border-radius: 8px;
-  padding: 0 13px;
-  background: #fff;
-  color: #8c98aa;
-}
-
-.search-control input {
-  width: 100%;
-  min-width: 0;
-  border: 0;
-  outline: none;
-  background: transparent;
-  color: #0f172a;
-  font-size: 14px;
-}
-
-.search-control svg,
-.row-action svg {
-  width: 17px;
-  height: 17px;
-}
-
-.search-control input::placeholder {
-  color: #94a3b8;
-}
-
-.software-select {
-  min-width: 124px;
-}
-
-.category-select {
-  min-width: 150px;
-}
-
-.platform-select,
-.status-select {
-  min-width: 122px;
-}
-
-.row-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  cursor: pointer;
-}
-
-.row-action:focus-visible {
-  outline: 2px solid #93c5fd;
-  outline-offset: 2px;
-}
-
-.spinning {
-  animation: spin 0.8s linear infinite;
-}
-
-.list-region {
-  background: #fff;
-}
-
-.list-headbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 76px;
-  border-bottom: 1px solid #e6edf5;
-  padding: 16px 24px;
-  background: #fff;
-}
-
-.list-headbar.has-selection {
-  background: #f8fbff;
-}
-
-.list-headbar-main,
-.list-headbar-actions,
-.list-select-all {
-  display: flex;
-  align-items: center;
-}
-
-.list-headbar-main {
-  gap: 14px;
-  min-width: 0;
-}
-
-.list-headbar-actions {
-  flex-wrap: wrap;
-  gap: 10px 12px;
-  flex: 0 0 auto;
-  justify-content: flex-end;
-}
-
-.list-select-all {
-  justify-content: center;
-  width: 24px;
-  height: 42px;
-  color: #0f172a;
-  cursor: pointer;
-}
-
-.list-select-all input {
-  width: 16px;
-  height: 16px;
-  accent-color: #475569;
-}
-
-.selection-summary {
-  color: #0f172a;
-  font-size: 14px;
-  font-weight: 650;
-  white-space: nowrap;
-}
-
-.list-headbar-meta {
-  overflow: hidden;
-  color: #64748b;
-  font-size: 13px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.table-wrap {
-  overflow-x: auto;
-}
-
-.software-table {
-  width: 100%;
-  min-width: 1120px;
-  border-collapse: collapse;
-  background: #fff;
-}
-
-.software-table td {
-  border-bottom: 1px solid #eef2f7;
-  padding: 14px 16px;
-  color: #334155;
-  font-size: 13px;
-  vertical-align: middle;
-}
-
-.software-table tr:hover td {
-  background: #fbfdff;
-}
-
-.check-col {
-  width: 46px;
-  padding-right: 6px !important;
-  text-align: center !important;
-}
-
-.check-col input {
-  width: 15px;
-  height: 15px;
-  accent-color: #475569;
-}
-
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-}
-
-.app-cell {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
-  gap: 12px;
-  align-items: center;
-  min-width: 310px;
-}
-
-.app-icon {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  overflow: hidden;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  background: linear-gradient(135deg, #f8fafc, #e2e8f0);
-  color: #0f172a;
-  font-weight: 700;
-}
-
-.app-icon img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.app-meta {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.app-name-line {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.app-name-line strong {
-  overflow: hidden;
-  color: #0f172a;
-  font-size: 14px;
-  font-weight: 650;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.app-subtitle {
-  overflow: hidden;
-  max-width: 320px;
-  color: #64748b;
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.version-chip {
-  flex: 0 0 auto;
-  border-radius: 999px;
-  padding: 2px 7px;
-  background: #eef6ff;
-  color: #2563eb;
-  font-size: 12px;
-  line-height: 18px;
-}
-
-code {
-  width: fit-content;
-  border-radius: 6px;
-  padding: 2px 6px;
-  background: #f1f5f9;
-  color: #2563eb;
-  font-size: 12px;
-  line-height: 18px;
-}
-
-.category-cell,
-.status-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  align-items: flex-start;
-}
-
-.category-pill {
-  display: inline-flex;
-  align-items: center;
-  max-width: 138px;
-  border-radius: 999px;
-  padding: 4px 9px;
-  background: #f1f5f9;
-  color: #334155;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1;
-}
-
-.mini-tags {
-  display: flex;
-  max-width: 180px;
-  flex-wrap: wrap;
-  gap: 4px;
-  font-size: 12px;
-}
-
-.mini-tags span {
-  display: inline-flex;
-  max-width: 132px;
-  overflow: hidden;
-  border-radius: 999px;
-  padding: 2px 6px;
-  background: #f8fafc;
-  color: #64748b;
-  line-height: 18px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.mini-tags .mini-tag-more {
-  background: #eff6ff;
-  color: #2563eb;
-  font-weight: 650;
-}
-
-.platform-cell {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 118px;
-}
-
-.platform-token {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 28px;
-  height: 28px;
-  border: 1px solid transparent;
-  border-radius: 7px;
-  padding: 0 6px;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.platform-token.macos {
-  border-color: #c7d2fe;
-  background: #eef2ff;
-  color: #4f46e5;
-}
-
-.platform-token.windows {
-  border-color: #bfdbfe;
-  background: #eff6ff;
-  color: #2563eb;
-}
-
-.platform-token.linux {
-  border-color: #fde68a;
-  background: #fffbeb;
-  color: #b45309;
-}
-
-.platform-token.ios {
-  border-color: #ddd6fe;
-  background: #f5f3ff;
-  color: #7c3aed;
-}
-
-.platform-token.android {
-  border-color: #bbf7d0;
-  background: #f0fdf4;
-  color: #16a34a;
-}
-
-.platform-token.web {
-  border-color: #bae6fd;
-  background: #f0f9ff;
-  color: #0284c7;
-}
-
-.platform-token.generic,
-.platform-token.unknown {
-  border-color: #e2e8f0;
-  background: #f8fafc;
-  color: #64748b;
-}
-
-.number-cell {
-  color: #0f172a;
-  font-weight: 650;
-  white-space: nowrap;
-}
-
-.date-cell {
-  color: #64748b;
-  white-space: nowrap;
-}
-
-.actions-col {
-  width: 138px;
-  text-align: right !important;
-}
-
-.row-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 6px;
-}
-
-.row-action {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  color: #64748b;
-}
-
-.row-action:hover:not(:disabled) {
-  background: #f1f5f9;
-  color: #0f172a;
-}
-
-.row-action.danger:hover:not(:disabled) {
-  background: #fef2f2;
-  color: #dc2626;
-}
-
-.row-action:disabled {
-  cursor: not-allowed;
-  opacity: 0.45;
-}
-
-.pagination-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  width: 100%;
-  border-top: 1px solid #eef2f7;
-  padding: 12px 16px;
-  background: #fbfcfe;
-  color: #64748b;
-  font-size: 13px;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (max-width: 720px) {
-  .list-headbar {
-    align-items: stretch;
-    flex-direction: column;
-    padding: 14px 16px;
+@layer halo-plugins.software {
+  .software-console :deep(.console-stats-grid.is-loading) {
+    opacity: 0.72;
   }
 
-  .list-headbar-main {
+  .row-action svg {
+    width: 17px;
+    height: 17px;
+  }
+  .row-action {
+    display: inline-flex;
     align-items: center;
-    width: 100%;
+    justify-content: center;
+    border: 0;
+    border-radius: var(--ui-radius-md);
+    background: transparent;
+    cursor: pointer;
   }
 
-  .list-headbar-actions {
-    justify-content: flex-start;
+  .row-action:focus-visible {
+    outline: 2px solid var(--ui-color-ring);
+    outline-offset: 2px;
+  }
+
+  .app-cell {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+    min-width: 244px;
+    max-width: 400px;
+  }
+
+  .app-icon {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    overflow: hidden;
+    border: 1px solid var(--ui-color-border);
+    border-radius: var(--ui-radius-lg);
+    background: linear-gradient(135deg, var(--ui-color-surface-muted), var(--ui-color-border));
+    color: var(--ui-color-foreground);
+    font-weight: 700;
+  }
+
+  .app-icon img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .app-meta {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .app-name-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .app-title {
+    max-width: 22rem;
+    overflow: hidden;
+    color: var(--ui-color-foreground);
+    font-size: 14px;
+    font-weight: 650;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  a.app-title:hover {
+    color: var(--ui-color-link);
+    text-decoration: underline;
+  }
+  .app-subtitle {
+    overflow: hidden;
+    max-width: 320px;
+    color: var(--ui-color-foreground-muted);
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .version-chip {
+    flex: 0 0 auto;
+    border-radius: 999px;
+    padding: 2px 7px;
+    background: var(--ui-color-primary-soft);
+    color: var(--ui-color-primary-strong);
+    font-size: 12px;
+    line-height: 18px;
+  }
+
+  code {
+    width: fit-content;
+    max-width: min(100%, 22rem);
+    text-overflow: ellipsis;
+    overflow: hidden;
+    border-radius: var(--ui-radius-md);
+    padding: 2px 6px;
+    background: var(--ui-color-surface-muted);
+    color: var(--ui-color-primary-strong);
+    font-size: 12px;
+    line-height: 18px;
+  }
+
+  .category-cell,
+  .status-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: flex-start;
+  }
+
+  .category-pill {
+    display: inline-flex;
+    align-items: center;
+    max-width: 138px;
+    border-radius: 999px;
+    padding: 4px 9px;
+    background: var(--ui-color-surface-muted);
+    color: var(--ui-color-foreground-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  .mini-tags {
+    display: flex;
+    max-width: 180px;
+    flex-wrap: wrap;
+    gap: 4px;
+    font-size: 12px;
+  }
+
+  .mini-tags span {
+    display: inline-flex;
+    max-width: 132px;
+    overflow: hidden;
+    border-radius: 999px;
+    padding: 2px 6px;
+    background: var(--ui-color-surface-muted);
+    color: var(--ui-color-foreground-muted);
+    line-height: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mini-tags .mini-tag-more {
+    background: var(--ui-color-primary-soft);
+    color: var(--ui-color-primary-strong);
+    font-weight: 650;
+  }
+
+  .platform-cell {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 118px;
+  }
+
+  .platform-token {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    height: 28px;
+    border: 1px solid transparent;
+    border-radius: var(--ui-radius-md);
+    padding: 0 6px;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .platform-token.macos {
+    border-color: color-mix(in srgb, var(--ui-color-primary) 35%, var(--ui-color-border));
+    background: var(--ui-color-primary-soft);
+    color: var(--ui-color-primary-strong);
+  }
+
+  .platform-token.windows {
+    border-color: color-mix(in srgb, var(--ui-color-primary) 35%, var(--ui-color-border));
+    background: var(--ui-color-primary-soft);
+    color: var(--ui-color-primary-strong);
+  }
+
+  .platform-token.linux {
+    border-color: color-mix(in srgb, var(--ui-color-warning) 35%, var(--ui-color-border));
+    background: var(--ui-color-warning-soft);
+    color: var(--ui-color-warning-strong);
+  }
+
+  .platform-token.ios {
+    border-color: color-mix(in srgb, var(--ui-color-info) 35%, var(--ui-color-border));
+    background: var(--ui-color-info-soft);
+    color: var(--ui-color-info-strong);
+  }
+
+  .platform-token.android {
+    border-color: color-mix(in srgb, var(--ui-color-success) 35%, var(--ui-color-border));
+    background: var(--ui-color-success-soft);
+    color: var(--ui-color-success-strong);
+  }
+
+  .platform-token.web {
+    border-color: color-mix(in srgb, var(--ui-color-info) 35%, var(--ui-color-border));
+    background: var(--ui-color-info-soft);
+    color: var(--ui-color-info-strong);
+  }
+
+  .platform-token.generic,
+  .platform-token.unknown {
+    border-color: var(--ui-color-border);
+    background: var(--ui-color-surface-muted);
+    color: var(--ui-color-foreground-muted);
+  }
+
+  .row-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .row-action {
+    width: 32px;
+    height: 32px;
+    border-radius: var(--ui-radius-lg);
+    color: var(--ui-color-foreground-muted);
+  }
+
+  .row-action:hover:not(:disabled) {
+    background: var(--ui-color-surface-muted);
+    color: var(--ui-color-foreground);
+  }
+
+  .row-action.danger:hover:not(:disabled) {
+    background: var(--ui-color-danger-soft);
+    color: var(--ui-color-danger-strong);
+  }
+
+  .row-action:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
   }
 
   .pagination-footer {
-    align-items: stretch;
-    flex-direction: column;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    width: 100%;
+    color: var(--ui-color-foreground-muted);
+    font-size: 13px;
   }
 
-  .search-control,
-  .software-select {
-    width: 100%;
-    min-width: 0;
+  @media (max-width: 720px) {
+    .app-cell {
+      width: 244px;
+    }
+    .app-title {
+      width: 100%;
+    }
+    .pagination-footer {
+      flex-wrap: wrap;
+      gap: 8px;
+    }
   }
 }
 </style>

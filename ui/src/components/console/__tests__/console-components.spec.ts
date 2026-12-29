@@ -1,14 +1,12 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import ConsoleBulkActions from '../ConsoleBulkActions.vue'
 import ConsoleFilterSelect from '../../ConsoleFilterSelect.vue'
-import ConsoleIconButton from '../ConsoleIconButton.vue'
 import ConsoleImagePicker from '../ConsoleImagePicker.vue'
 import ConsolePageScaffold from '../ConsolePageScaffold.vue'
 import ConsoleStatCard from '../ConsoleStatCard.vue'
 import ConsoleStatsGrid from '../ConsoleStatsGrid.vue'
 import ConsoleTableCard from '../ConsoleTableCard.vue'
-import ConsoleTextButton from '../ConsoleTextButton.vue'
+import ConsoleListFilter from '../ConsoleListFilter.vue'
 import ConsoleToolbar from '../ConsoleToolbar.vue'
 
 vi.mock('@halo-dev/components', async () => {
@@ -21,6 +19,29 @@ vi.mock('@halo-dev/components', async () => {
   })
   return {
     IconArrowDownLine: IconStub,
+    IconSearch: IconStub,
+    VListToolbar: defineComponent({
+      name: 'VListToolbar',
+      props: ['selectable', 'selectedCount', 'itemCount', 'batchActionsPlacement'],
+      emits: ['select-all-change', 'clear-selection', 'clear-filters', 'refresh'],
+      setup(props, { slots }) {
+        return () =>
+          h('div', [
+            props.selectable ? slots.selection?.() : null,
+            slots.search?.(),
+            slots.filters?.(),
+            props.selectedCount ? slots.batchActions?.() : null,
+          ])
+      },
+    }),
+    VFilterDropdown: defineComponent({
+      name: 'VFilterDropdown',
+      props: ['modelValue', 'options', 'clearLabel', 'searchable'],
+      emits: ['update:modelValue'],
+      setup() {
+        return () => h('button')
+      },
+    }),
     IconArrowUpDownLine: IconStub,
     IconDeleteBin: IconStub,
     IconImageAddLine: IconStub,
@@ -191,18 +212,75 @@ describe('console shared components', () => {
     expect(wrapper.text()).toContain('分页')
   })
 
-  it('separates toolbar left and right slots', () => {
-    const wrapper = mount(ConsoleToolbar, {
-      slots: {
-        left: '<span class="left-content">搜索</span>',
-        right: '<span class="right-content">操作</span>',
-      },
-    })
+  const toolbarProps = {
+    label: '软件',
+    name: 'software-keyword',
+    placeholder: '搜索软件',
+    loading: false,
+    modelValue: 'Halo',
+    selectableNames: ['first', 'second'],
+  }
 
-    expect(wrapper.classes()).toContain('console-toolbar')
-    expect(wrapper.find('.console-toolbar-left .left-content').exists()).toBe(true)
-    expect(wrapper.find('.console-toolbar-right .right-content').exists()).toBe(true)
+  it('keeps search and filters visible during batch selection and forwards clear events', async () => {
+    const wrapper = mount(ConsoleToolbar, {
+      props: { ...toolbarProps, selection: ['first'] },
+      slots: { default: '<span>状态</span>' },
+    })
+    const toolbar = wrapper.getComponent({ name: 'VListToolbar' })
+    expect(toolbar.props('batchActionsPlacement')).toBe('action-bar')
+    expect(wrapper.text()).toContain('状态')
+    expect(wrapper.get('input[type=search]').element).toHaveProperty('value', 'Halo')
+    const check = wrapper.get('input[type=checkbox]')
+    expect(check.element).toHaveProperty('indeterminate', true)
+    await check.setValue(true)
+    expect(wrapper.emitted('update:selection')?.[0]).toEqual([['first', 'second']])
+    await wrapper.get('button').trigger('click')
+    expect(wrapper.emitted('delete')).toHaveLength(1)
+    toolbar.vm.$emit('clear-selection')
+    toolbar.vm.$emit('clear-filters')
+    expect(wrapper.emitted('update:selection')?.[1]).toEqual([[]])
+    expect(wrapper.emitted('reset')).toHaveLength(1)
   })
+
+  it('uses current-page selection for the checkbox and total selection for the action bar', async () => {
+    const wrapper = mount(ConsoleToolbar, {
+      props: { ...toolbarProps, selection: ['elsewhere', 'first', 'second'] },
+    })
+    const toolbar = wrapper.getComponent({ name: 'VListToolbar' })
+    expect(toolbar.props('selectedCount')).toBe(3)
+    expect(toolbar.props('itemCount')).toBe(3)
+    await wrapper.get('input[type=checkbox]').setValue(false)
+    expect(wrapper.emitted('update:selection')?.[0]).toEqual([['elsewhere']])
+    await wrapper.setProps({ selection: ['elsewhere', 'first'] })
+    expect(toolbar.props('selectedCount')).toBe(2)
+    expect(toolbar.props('itemCount')).toBe(3)
+    toolbar.vm.$emit('select-all-change', true)
+    expect(wrapper.emitted('update:selection')?.[1]).toEqual([['elsewhere', 'first', 'second']])
+    await wrapper.setProps({ selectableNames: undefined, selection: [] })
+    expect(wrapper.find('input[type=checkbox]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('批量删除')
+  })
+
+  it.each(['', 'created-desc'])(
+    'restores the API default %j when a filter is cleared',
+    async (fallback) => {
+      const options = [
+        { label: '默认', value: fallback },
+        { label: '其他', value: 'other' },
+      ]
+      const wrapper = mount(ConsoleListFilter, {
+        props: { modelValue: fallback, label: '排序', options },
+      })
+      const dropdown = wrapper.getComponent({ name: 'VFilterDropdown' })
+      expect(dropdown.props('modelValue')).toBeUndefined()
+      expect(dropdown.props('options')).toEqual([options[1]])
+      dropdown.vm.$emit('update:modelValue', 'other')
+      expect(wrapper.emitted('update:modelValue')?.[0]).toEqual(['other'])
+      await wrapper.setProps({ modelValue: 'other' })
+      dropdown.vm.$emit('update:modelValue', undefined)
+      expect(wrapper.emitted('update:modelValue')?.[1]).toEqual([fallback])
+    },
+  )
 
   it('renders long filter select menus through the shared popper content', async () => {
     const wrapper = mount(ConsoleFilterSelect, {
@@ -226,56 +304,6 @@ describe('console shared components', () => {
     expect(wrapper.emitted('update:modelValue')?.[0]).toEqual(['category-12'])
   })
 
-  it('emits click events from shared buttons', async () => {
-    const iconButton = mount(ConsoleIconButton, {
-      props: {
-        title: '刷新',
-      },
-      slots: {
-        default: '<span>R</span>',
-      },
-    })
-    const textButton = mount(ConsoleTextButton, {
-      props: {
-        danger: true,
-      },
-      slots: {
-        default: '重置',
-      },
-    })
-
-    await iconButton.trigger('click')
-    await textButton.trigger('click')
-
-    expect(iconButton.classes()).toContain('console-icon-button')
-    expect(iconButton.attributes('title')).toBe('刷新')
-    expect(iconButton.attributes('aria-label')).toBe('刷新')
-    expect(iconButton.emitted('click')).toHaveLength(1)
-    expect(textButton.classes()).toContain('console-text-button')
-    expect(textButton.classes()).toContain('danger')
-    expect(textButton.emitted('click')).toHaveLength(1)
-  })
-
-  it('renders bulk actions only after rows are selected', async () => {
-    const hidden = mount(ConsoleBulkActions, {
-      props: {
-        count: 0,
-      },
-    })
-    const visible = mount(ConsoleBulkActions, {
-      props: {
-        count: 3,
-      },
-    })
-
-    expect(hidden.find('.console-bulk-actions').exists()).toBe(false)
-    expect(visible.text()).toContain('已选 3 项')
-
-    await visible.find('button').trigger('click')
-
-    expect(visible.emitted('action')).toHaveLength(1)
-  })
-
   it('opens an explicit image source chooser before selecting media', async () => {
     const wrapper = mount(ConsoleImagePicker, {
       props: {
@@ -285,6 +313,8 @@ describe('console shared components', () => {
       global: {
         components: {
           AttachmentSelectorModal: {
+            name: 'AttachmentSelectorModal',
+            emits: ['select', 'close'],
             template: '<div class="attachment-selector-stub" />',
           },
         },
@@ -297,5 +327,23 @@ describe('console shared components', () => {
     expect(wrapper.text()).toContain('直接上传')
     expect(wrapper.text()).toContain('从附件库选择')
     expect(wrapper.text()).toContain('输入图片地址')
+    expect(wrapper.find('.attachment-selector-stub').exists()).toBe(false)
+
+    const chooseAttachment = () =>
+      wrapper.findAll('.source-option').find((option) => option.text().includes('从附件库选择'))!
+    await chooseAttachment().trigger('click')
+    expect(wrapper.find('.source-options').exists()).toBe(false)
+    const selector = () => wrapper.getComponent({ name: 'AttachmentSelectorModal' })
+    selector().vm.$emit('close')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('.attachment-selector-stub').exists()).toBe(false)
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+
+    await wrapper.get('.image-preview-action').trigger('click')
+    await chooseAttachment().trigger('click')
+    selector().vm.$emit('select', [{ status: { permalink: '/upload/new-icon.png' } }])
+    await wrapper.vm.$nextTick()
+    expect(wrapper.emitted('update:modelValue')).toEqual([['/upload/new-icon.png']])
+    expect(wrapper.find('.attachment-selector-stub').exists()).toBe(false)
   })
 })

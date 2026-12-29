@@ -1,0 +1,41 @@
+@layer halo-plugins.software {
+  // Halo clears native input borders in its components layer.
+  .software-control {
+    width: 100%;
+    min-width: 0;
+    height: var(--ui-control-height-md);
+    padding: 0 var(--ui-control-padding-x-md);
+    border: 0;
+    border-radius: var(--ui-radius-md);
+    box-shadow: inset 0 0 0 1px var(--ui-color-input);
+    color: var(--ui-color-foreground);
+    font-size: var(--ui-control-font-size-md);
+
+    &:focus {
+      // The host's higher-priority components layer also resets shadows on focus.
+      box-shadow:
+        inset 0 0 0 2px var(--ui-color-ring),
+        0 0 0 var(--ui-focus-ring-width) var(--ui-color-primary-soft) !important;
+
+      @media (forced-colors: active) {
+        outline: 2px solid Highlight !important;
+        outline-offset: -2px;
+      }
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+      opacity: var(--ui-opacity-disabled);
+    }
+
+    &::placeholder {
+      color: var(--ui-color-foreground-muted);
+    }
+  }
+
+  textarea.software-control {
+    height: auto;
+    padding-block: 8px;
+    resize: vertical;
+  }
+}

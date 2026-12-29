@@ -33,6 +33,18 @@ vi.mock('@halo-dev/components', async () => {
     IconSave: IconStub,
     IconSearch: IconStub,
     IconStopCircle: IconStub,
+    VListToolbar: passthrough('VListToolbar'),
+    VFilterDropdown: passthrough('VFilterDropdown'),
+    VTable: passthrough('VTable'),
+    VSkeleton: passthrough('VSkeleton'),
+    VModal: defineComponent({
+      name: 'VModal',
+      props: ['title', 'beforeClose'],
+      setup(props, { slots }) {
+        return () =>
+          h('section', { role: 'dialog' }, [props.title, slots.default?.(), slots.footer?.()])
+      },
+    }),
     VButton: passthrough('VButton', 'button'),
     VDropdown: defineComponent({
       name: 'VDropdown',
@@ -79,9 +91,7 @@ describe('TagManager', () => {
       },
       global: {
         stubs: {
-          ConsoleBulkActions: true,
           ConsoleFilterSelect: true,
-          ConsoleIconButton: true,
           ConsolePageScaffold: {
             template: '<div><slot /></div>',
           },
@@ -92,11 +102,11 @@ describe('TagManager', () => {
             template: '<section><slot /></section>',
           },
           ConsoleTableCard: {
-            template: '<section><slot name="header" /><slot /><slot name="footer" /></section>',
+            template:
+              '<section><slot name="header" /><slot name="toolbar" /><slot /><slot name="footer" /></section>',
           },
-          ConsoleTextButton: true,
           ConsoleToolbar: {
-            template: '<div><slot name="left" /><slot name="right" /></div>',
+            template: '<div><slot /></div>',
           },
         },
       },
@@ -130,9 +140,7 @@ describe('TagManager', () => {
       },
       global: {
         stubs: {
-          ConsoleBulkActions: true,
           ConsoleFilterSelect: true,
-          ConsoleIconButton: true,
           ConsolePageScaffold: {
             template: '<div><slot /></div>',
           },
@@ -143,11 +151,11 @@ describe('TagManager', () => {
             template: '<section><slot /></section>',
           },
           ConsoleTableCard: {
-            template: '<section><slot name="header" /><slot /><slot name="footer" /></section>',
+            template:
+              '<section><slot name="header" /><slot name="toolbar" /><slot /><slot name="footer" /></section>',
           },
-          ConsoleTextButton: true,
           ConsoleToolbar: {
-            template: '<div><slot name="left" /><slot name="right" /></div>',
+            template: '<div><slot /></div>',
           },
         },
       },

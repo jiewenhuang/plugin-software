@@ -72,94 +72,93 @@ onMounted(() => {
 </template>
 
 <style lang="scss" scoped>
-#plugin-starter {
-  height: 100vh;
-  background-color: #f8fafc;
-}
-
-.wrapper {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  height: 100vh;
-  gap: 1.5rem;
-
-  .title {
-    font-weight: 700;
-    font-size: 1.25rem;
-    line-height: 1.75rem;
+@layer halo-plugins.software {
+  #plugin-starter {
+    height: 100vh;
+    background-color: var(--ui-color-surface-muted);
   }
 
-  .message {
-    font-size: 0.875rem;
-    line-height: 1.25rem;
-    color: #4b5563;
-  }
+  .wrapper {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    gap: 1.5rem;
 
-  .docs {
-    display: grid;
-    grid-template-columns: repeat(1, minmax(0, 1fr));
-    gap: 1rem;
-    max-width: 48rem;
+    .title {
+      font-weight: 700;
+      font-size: 1.25rem;
+      line-height: 1.75rem;
+    }
 
-    .docs__box {
-      background-color: #fff;
-      border-radius: 0.375rem;
-      padding: 0.75rem;
-      transition-property: all;
-      transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-      transition-duration: 300ms;
-      cursor: pointer;
-      filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.1)) drop-shadow(0 1px 1px rgb(0 0 0 / 0.06));
+    .message {
+      font-size: 0.875rem;
+      line-height: 1.25rem;
+      color: var(--ui-color-foreground-secondary);
+    }
 
-      &:hover {
-        box-shadow:
-          0 0 0 0px #fff,
-          0 0 0 1px rgb(59 130 246 / 0.5),
-          0 0 #0000;
-      }
+    .docs {
+      display: grid;
+      grid-template-columns: repeat(1, minmax(0, 1fr));
+      gap: 1rem;
+      max-width: 48rem;
 
-      .docs__box-title {
-        display: flex;
-        flex-direction: row;
-        font-size: 1.125rem;
-        line-height: 1.75rem;
-        font-weight: 700;
-        margin-bottom: 2rem;
-        gap: 0.5rem;
-        align-items: center;
-      }
-
-      .docs__box-message {
-        font-size: 0.875rem;
-        line-height: 1.25rem;
-        color: #4b5563;
-      }
-
-      .docs__box-arrow {
-        pointer-events: none;
-        position: absolute;
-        top: 1rem;
-        right: 1rem;
+      .docs__box {
+        background-color: var(--ui-color-primary-foreground);
+        border-radius: var(--ui-radius-md);
+        padding: 0.75rem;
         transition-property: all;
         transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-        transition-duration: 150ms;
-        color: #d1d5db;
-      }
+        transition-duration: 300ms;
+        cursor: pointer;
+        box-shadow: var(--ui-shadow-xs);
 
-      &:hover {
+        &:hover {
+          box-shadow: var(--ui-shadow-sm);
+        }
+
+        .docs__box-title {
+          display: flex;
+          flex-direction: row;
+          font-size: 1.125rem;
+          line-height: 1.75rem;
+          font-weight: 700;
+          margin-bottom: 2rem;
+          gap: 0.5rem;
+          align-items: center;
+        }
+
+        .docs__box-message {
+          font-size: 0.875rem;
+          line-height: 1.25rem;
+          color: var(--ui-color-foreground-secondary);
+        }
+
         .docs__box-arrow {
-          color: #9ca3af;
-          transform: translate(00.375rem, 0) rotate(0) skewX(0) skewY(0) scaleX(1) scaleY(1);
+          pointer-events: none;
+          position: absolute;
+          top: 1rem;
+          right: 1rem;
+          transition-property: all;
+          transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+          transition-duration: 150ms;
+          color: var(--ui-color-input);
+        }
+
+        &:hover {
+          .docs__box-arrow {
+            color: var(--ui-color-foreground-subtle);
+            transform: translate(00.375rem, 0) rotate(0) skewX(0) skewY(0) scaleX(1) scaleY(1);
+          }
         }
       }
     }
-  }
 
-  @media (min-width: 640px) {
-    .docs {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+    @media (min-width: 640px) {
+      .docs {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
     }
   }
 }
